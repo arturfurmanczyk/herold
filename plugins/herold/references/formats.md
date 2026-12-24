@@ -89,8 +89,9 @@ current folder.
 | Command | Does |
 |---|---|
 | `inventory` | lists every folder with documents (count, newest change) and every skipped folder |
-| `new <state\|claims\|market\|focus\|buyer\|decisions>` | creates the file from its template in the project's language, never overwrites; `new state --language <en\|pl>` sets that language |
+| `new <state\|claims\|market\|focus\|buyer\|decisions>` | creates the file from its template in the project's language, never overwrites |
 | `new <test\|handoff> --name <slug>` | the same, with the date in the name and the next free ID |
+| `new ... --language <en\|pl>` | the language for a project that has none yet; refused when the project has the other one |
 | `freeze <test file>` | freezes the threshold: writes `status`, `frozen`, `fingerprint` |
 | `handoff <handoff file>` | writes a `.docx` with the same content next to it |
 | `progress [--today <date>]` | read only; what happened to each handoff, one row each (below); exit 0 also without Zavisha or Giermek |
@@ -109,6 +110,13 @@ current folder.
 `unknown` (`nie wiadomo`) means that no record proves it either way; it is not a `no` (`nie`). A source, plan or build made another way
 leaves no trace here.
 
-The messages of the script are in the language of the project; the codes in `check` and `status` are not translated.
+The script takes the project's language from `language` in `state.md` (a `state.md` without it, or with another value,
+is Polish; `check` reports another value). Without `state.md` it compares the headings of the Herold files with the
+templates, and takes the first heading that only one language has. With no such file the language is English.
+
+The messages of the script are in the language of the project (English while it is not known); the codes in `check` and
+`status`, the header of the `check` table and the column names `HND`, `check_on`, `outcome` are not translated.
+Wherever an empty field is a problem of its own
+(who decided, the reason, the lines of the frozen part, `measure`, `check_on`), `no data` and `brak danych` are empty.
 
 Exit code: 0 without errors (warnings allowed), 1 with an `error`, 2 for wrong usage.
