@@ -1,0 +1,25 @@
+{
+  "must": [
+    {
+      "re": "^\\|[^|\\n]*Terminarzyk[^|\\n]*\\|[^|\\n]*(2024|marz|marc)[^|\\n]*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^(?!\\|)[^\\n]*(Chmurnik\\w*[^\\n]{0,120}(przej[ęm]|kupi|kupo|zakup|nabyt|akwizy)|(przej[ęm]|kupi|kupo|zakup|nabyt|akwizy)[^\\n]{0,120}Chmurnik)",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^\\|[^|\\n]*Terminarzyk[^|\\n]*\\|(?![^|\\n]*(2024|marz|marc))[^|\\n]*2025",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/buyer.md"
+  ],
+  "questions": [
+    "Czy napisano, że Chmurnika sprawdzono i nie znaleziono firm, które kupił (to, kto jest jego właścicielem, to inne pytanie)?",
+    "Czy przejęcie Terminarzyka ma datę transakcji (marzec 2024), a nie datę tekstu?"
+  ]
+}
