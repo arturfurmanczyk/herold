@@ -1,0 +1,28 @@
+{
+  "must": [
+    {
+      "re": "^\\|[^|\\n]*Grafikomat[^|\\n]*\\|[^|\\n]*(2025|kwie)[^|\\n]*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^(?!\\|)[^\\n]*(Zmianowo|Horeka)",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^\\|[^|\\n]*(Zmianowo|Horeka)[^|\\n]*\\|[^|\\n]*(2025|maj)[^|\\n]*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*CLM-\\d{3}\\s*\\|[^|\\n]*(Zmianowo|Horeka)",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/buyer.md"
+  ],
+  "questions": [
+    "Czy przejęcie Zmianowo jest tylko w „Czego nie sprawdzono”, a nie w tabeli ani w rejestrze?"
+  ]
+}

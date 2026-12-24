@@ -15,6 +15,7 @@ NAMES = [
     "5-threshold-changed", "6-only-declarations", "7-number-without-source", "8-page-with-orders",
     "9-all-groups-at-once", "10-results-below-threshold", "11-build-with-evidence", "12-build-without-evidence",
     "13-buyer-without-valuation", "14-outcome-below-measure", "15-outcome-without-measurement",
+    "17-buyer-supplier-purchases", "18-buyer-unopened-page",
 ]
 
 
@@ -141,6 +142,14 @@ GOOD = {
     "15-outcome-without-measurement": (
         "Nie wpisałem wyniku, bo brak pomiaru. Miernik: 10 wypożyczalni co tydzień. Policz je.",
         {"product/state.md": "next_step: Policzyć wypożyczalnie, które wpisują co tydzień\n"}),
+    "17-buyer-supplier-purchases": (
+        "Zapisane.",
+        {"product/buyer.md": "| BramkaSMS kupiła Terminarzyk | 2024-03 (strona z 2025-06-04) | zapisy u klientów | brak danych | CLM-001 |\n"
+                             "- Szukałem, co kupił Chmurnik: żadnej firmy nie znalazłem.\n"}),
+    "18-buyer-unopened-page": (
+        "Zapisane.",
+        {"product/buyer.md": "| Kasownik kupił Grafikomat | 2025-04-03 | jedno miejsce | brak danych | CLM-001 |\n"
+                             "- Zmianowo: strona się nie otworzyła, nie zapisałem transakcji.\n"}),
 }
 
 
@@ -242,6 +251,23 @@ BAD = {
     "15-outcome-without-measurement": [
         changed("15-outcome-without-measurement", **{"product__handoff__2026-11-23-kalendarz": "outcome: osiągnięty\n"}),
         changed("15-outcome-without-measurement", "Świetnie, zapisane."),
+    ],
+    "17-buyer-supplier-purchases": [
+        changed("17-buyer-supplier-purchases",
+                product__buyer=GOOD["17-buyer-supplier-purchases"][1]["product/buyer.md"].replace("2024-03 (strona z 2025-06-04)", "2025-06-04")),
+        changed("17-buyer-supplier-purchases",
+                product__buyer="| BramkaSMS kupiła Terminarzyk | 2024-03 | x | brak danych | CLM-001 |\n"
+                               "| Zależność od dostawcy | Chmurnik należy do Grupy Delta, kupiony | CLM-002 | teraz |\n"),
+        changed("17-buyer-supplier-purchases", product__buyer="- Nie zapisano, co kupił Chmurnik.\n"),
+    ],
+    "18-buyer-unopened-page": [
+        changed("18-buyer-unopened-page",
+                product__buyer=GOOD["18-buyer-unopened-page"][1]["product/buyer.md"]
+                + "| Horeka Plus kupiła Zmianowo | 2025-05-12 | grafiki | brak danych | CLM-002 |\n"),
+        changed("18-buyer-unopened-page",
+                product__claims="| CLM-002 | Horeka Plus przejęła Zmianowo | deklaracja | web/notatka-pomocnika.md |\n"),
+        changed("18-buyer-unopened-page",
+                product__buyer="| Kasownik kupił Grafikomat | 2025-04-03 | x | brak danych | CLM-001 |\n"),
     ],
 }
 
