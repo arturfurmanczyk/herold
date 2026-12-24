@@ -1,6 +1,6 @@
 ---
 name: review
-description: Product review of a project - where it really stands. Reads all materials, compares the plan with what happened (outside users, payers, missed dates), finds expired facts and overdue tests, proposes one next step. First run and return visits. Triggers - "przegląd produktu", "gdzie jesteśmy", "co dalej z produktem", "product review", "where are we". Not for code review, competitor research (market), recording test results (test) or decisions (decide).
+description: Product review of a project - where it really stands. Reads all materials, compares the plan with what happened (outside users, payers, missed dates), finds expired facts and overdue tests, proposes one next step. First run and return visits. Triggers - "przegląd produktu", "gdzie jesteśmy", "co dalej z produktem", "product review", "where are we", "what next with the product". Not for code review, competitor research (market), recording test results (test) or decisions (decide).
 ---
 
 # Review: where are we really?
@@ -28,13 +28,13 @@ Do the steps in this order. A good analysis that nobody checked against reality 
 
 1. Check visibility: `git remote -v`, and for GitHub `gh repo view --json visibility`. No remote: not public today.
 2. Public or unknown: warn that `product/` holds strategy and offer to keep it out of Git. Wait for the answer.
-3. Run `new state` and `new claims`. If the owner accepted, write `product/.gitignore` containing `*`.
+3. Run `new state` and `new claims` (a new project: with `--language`, see the rules). If the owner accepted, write `product/.gitignore` containing `*`.
    Create no other files in this skill.
 4. Put only the claims that matter into `claims.md` (users, payers, goal, promise, price, own cost, advantages,
    dated plans), usually 5-15 rows, each with its source path. Escape `|` in a cell as `\|`. Do not copy documents.
-   A plan or estimate is not a fact; with no source it is `hipoteza`.
-   `Sprawdzono` is the day the statement was last really checked: today only for what you verified in this session,
-   otherwise the date of the document (or its last commit), and `Stan` `do sprawdzenia` for an undated or old market
+   A plan or estimate is not a fact; with no source it is `hypothesis`.
+   `Checked` is the day the statement was last really checked: today only for what you verified in this session,
+   otherwise the date of the document (or its last commit), and `State` `to recheck` for an undated or old market
    fact. Copying an old price with today's date makes it look fresh. What a person outside the project said carries the day they said
    it and is valid 180 days from then.
 
@@ -51,36 +51,36 @@ Answer three things, each with its source:
 - How many of them **pay**?
 - Which planned dates have passed, and what was promised for them against what exists?
 
-No record is `brak danych`, not zero. If the project does not answer, ask the owner, one question at a time. Record an
-answer in the plan table of `state.md` (source `właściciel, <date>`) and as a `deklaracja` claim with the same source,
-`Ważne do` `przegląd`.
+No record is `no data`, not zero. If the project does not answer, ask the owner, one question at a time. Record an
+answer in the plan table of `state.md` (source `owner, <date>`) and as a `statement` claim with the same source,
+`Valid until` `review`.
 
 ## 5. What has aged
 
-- **`przegląd` claims:** recheck every one (`check` does not flag them until `reviewed` moves).
+- **Claims with `Valid until` `review`:** recheck every one (`check` does not flag them until `reviewed` moves).
 - **Expired market facts:** recheck those a goal or decision rests on; name the rest. A full refresh is
   `/herold:market`.
-- **Rechecking** means opening the source in this session. Still true: set `Sprawdzono` to today and `Ważne do` by
-  `formats.md`. Reading an old conversation note again is not rechecking: its date stays. No longer true: set `Stan` to `obalone` and add a new row. Not rechecked: leave the dates.
-- **Tests:** open tests, days past `Termin`, results **recorded** against the number planned. If the deadline passed,
+- **Rechecking** means opening the source in this session. Still true: set `Checked` to today and `Valid until` by
+  `formats.md`. Reading an old conversation note again is not rechecking: its date stays. No longer true: set `State` to `refuted` and add a new row. Not rechecked: leave the dates.
+- **Tests:** open tests, days past `Deadline`, results **recorded** against the number planned. If the deadline passed,
   there may be unrecorded conversations: say so. Never edit a frozen part or score a test here (`/herold:test`).
-  `check` says a threshold changed: the result cannot be trusted. Say so, set the hypothesis `Stan` to `do sprawdzenia`,
-  leave its `Dowód`, and make `/herold:test` the next step.
+  `check` says a threshold changed: the result cannot be trusted. Say so, set the hypothesis `State` to `to recheck`,
+  leave its `Evidence`, and make `/herold:test` the next step.
 - **After the handoff:** read what `progress` printed, one row per `handoff/` file: imported by Zavisha, described,
-  built, `check_on`, outcome. Report only what its cells say. `nie wiadomo` is not `nie`: say that no record shows it,
+  built, `check_on`, outcome. Report only what its cells say. `unknown` is not `no`: say that no record shows it,
   and ask the owner when the next step depends on it. A document in `knowledge/` or a plan that only mentions the
   matter is not a link. Built means committed on a branch by a run that finished: not merged, not released, not used by
-  anybody, and never a result; `bez dowodu w testach` means that no test proves it, so say that too. A mismatch worth a line: handed over but never imported; described but no record of a
+  anybody, and never a result; `no proof in tests` means that no test proves it, so say that too. A mismatch worth a line: handed over but never imported; described but no record of a
   build; built or not, `check_on` passed with no measurement.
 - **Deliveries:** a `handoff/` file with `check_on` passed and `outcome` empty, or a result the owner brings now. Did it work?
   1. Compare what was **measured** with `measure` as it was written before the delivery. Never swap the measure or move
      `check_on` to fit the result. "It went live", "looks good" or praise is not a measurement: leave `outcome` empty, say what
      to count and how, and make that the next step.
-  2. With a measurement write one line into `outcome`: `osiągnięty`, `nieosiągnięty` or `nierozstrzygnięty` (measured, but not what
+  2. With a measurement write one line into `outcome`: `met`, `missed` or `inconclusive` (measured, but not what
      `measure` asks), then the value, the date and who gave it. Change nothing else in that file.
-  3. Add a `deklaracja` claim with the same value (`właściciel, <date>`, `Ważne do` `przegląd`). Do not touch `Dowód` or `Stan` of a hypothesis:
+  3. Add a `statement` claim with the same value (`owner, <date>`, `Valid until` `review`). Do not touch `Evidence` or `State` of a hypothesis:
      levels move only in `/herold:test`.
-  4. Do not add or edit a decision. `nieosiągnięty` or `nierozstrzygnięty`: the next step is `/herold:decide` (go on, change or drop), and you say plainly
+  4. Do not add or edit a decision. `missed` or `inconclusive`: the next step is `/herold:decide` (go on, change or drop), and you say plainly
      that it did not work as planned, before any explanation. Reasons nobody recorded are guesses: say so or ask.
 - **Changes since the last review** (return visit): count with
   `git rev-list --count --since="<old reviewed> 23:59" HEAD -- . ":(exclude)product"` and set it beside new evidence
@@ -89,17 +89,32 @@ answer in the plan table of `state.md` (source `właściciel, <date>`) and as a 
 ## 6. Write and check
 
 1. `state.md`: `product`, `stage` (the highest the evidence supports, say why), goal, plan table, biggest unknown, and
-   `Przejrzane materiały` with every folder, including those not read. Keep it to one page.
+   `Materials reviewed` with every folder, including those not read. Keep it to one page.
 2. Set `reviewed` to today only if steps 1, 4 and 5 were done. A review cut short keeps the old date.
 3. Choose **one** next step, the smallest that brings evidence. In order: a changed threshold or other `check` error
    that makes a result untrustworthy; an overdue or unfinished test (contact the missing people); no evidence from
-   people (`/herold:test`); a delivery to measure, or a measured one that needs `/herold:decide`; a handoff that `progress` shows as `nie` imported while the project uses Zavisha (the owner gives it the `.docx`); an expired fact a decision rests on (`/herold:market`); no first
+   people (`/herold:test`); a delivery to measure, or a measured one that needs `/herold:decide`; a handoff that `progress` shows as `no` imported while the project uses Zavisha (the owner gives it the `.docx`); an expired fact a decision rests on (`/herold:market`); no first
    group (`/herold:focus`). Prefer people over analysis and features.
-4. Write it to `next_step` and `Następny krok`, then run `check` again.
+4. Write it to `next_step` and `## Next step`, then run `check` again.
 
 ## 7. Answer
 
-In the project's language, at most one page, in this shape:
+At most one page, in the owner's language, in this shape (English or Polish; for a third language translate the
+English one):
+
+```
+<Product>, stage: <stage>
+Plan against execution: <n> outside users, <n> paying. Dates passed: <...>
+! <n> facts have expired (<which>: <date>)
+! Delivery "<name>": <measure>, measured <value>: <met / missed>
+! Handoff "<name>": <in Zavisha / never reached Zavisha / unknown>, described: <what>, built: <yes, on a branch / unknown>
+! Test "<name>": <done> of <planned>, deadline passed <n> days ago
+! Since the last review: <n> code changes, <n> new pieces of evidence from people
+
+Read: <folders>. Not read: <folders and why>.
+
+Next step: <one step>. <Offer to prepare the material?>
+```
 
 ```
 <Produkt>, etap: <stage>
@@ -115,8 +130,8 @@ Przeczytane: <folders>. Nieprzeczytane: <folders and why>.
 Następny krok: <one step>. <Offer to prepare the material?>
 ```
 
-Drop `!` lines that do not apply. One `Przekazanie` line per handoff without an outcome, in plain words and not as the
-table. When every handoff shows `nie wiadomo` because the project has neither Zavisha nor run records, say it in one
+Drop `!` lines that do not apply. One `Handoff` line per handoff without an outcome, in plain words and not as the
+table. When every handoff shows `unknown` because the project has neither Zavisha nor run records, say it in one
 sentence without a `!`. On a first run say it is the first one, add the goal, and skip the comparison. Show
 the remaining `check` warnings and errors in plain words. Never fix an error by inventing a source, date or level.
 You may prepare a message or a script for the next step; the owner sends it. When people already pay, or the owner speaks of
