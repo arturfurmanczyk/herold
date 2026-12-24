@@ -19,8 +19,8 @@ from datetime import date, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
-MANIFEST = TEMPLATES.parent / ".claude-plugin" / "plugin.json"
+TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "pl"
+MANIFEST = TEMPLATES.parent.parent / ".claude-plugin" / "plugin.json"
 SINGLE = ("state", "claims", "market", "focus", "buyer", "decisions")
 NAMED = {"test": ("tests", "TST"), "handoff": ("handoff", "HND")}
 

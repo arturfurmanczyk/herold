@@ -10,7 +10,7 @@ import pytest
 
 import herold
 
-TEMPLATES = Path(herold.__file__).resolve().parent.parent / "templates"
+TEMPLATES = Path(herold.__file__).resolve().parent.parent / "templates" / "pl"
 TODAY = "2026-12-23"
 
 

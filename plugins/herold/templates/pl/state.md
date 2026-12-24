@@ -1,5 +1,6 @@
 ---
 format: 1
+language: pl
 product: 
 stage: pomysł
 reviewed: 
