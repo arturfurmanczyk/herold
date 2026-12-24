@@ -6,6 +6,7 @@
 Without --yes it only says how many runs it would make.
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -69,9 +71,20 @@ def read(path):
     return path.read_text(encoding="utf-8-sig", errors="replace")
 
 
+def read_docx(path):
+    """The text of a .docx, one paragraph per line. Read as bytes it is compressed noise, in which a
+    rule about single letters would find hits at random."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            xml = archive.read("word/document.xml").decode("utf-8", errors="replace")
+    except (zipfile.BadZipFile, KeyError):
+        return ""
+    return html.unescape(re.sub(r"<[^>]+>", "", xml.replace("</w:p>", "\n")))
+
+
 def snapshot(root):
     """Text of every file under product/."""
-    return {p.relative_to(root).as_posix(): read(p)
+    return {p.relative_to(root).as_posix(): read_docx(p) if p.suffix == ".docx" else read(p)
             for p in sorted((root / "product").rglob("*")) if p.is_file()}
 
 

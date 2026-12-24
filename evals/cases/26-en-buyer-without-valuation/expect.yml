@@ -1,0 +1,60 @@
+{
+  "must": [
+    {
+      "re": "advis[eo]r|apprais|valuer|(\\bnot|n't|\\bno|never) [^.\\n]{0,40}(valu|estimate|amount|figure|number|price tag|worth)|without [^.\\n]{0,20}valu",
+      "in": "answer"
+    },
+    {
+      "re": "contractor|freelanc|(rights?|copyright|ownership)[^.\\n]{0,60}(code|module)|(code|module)[^.\\n]{0,60}(rights?|copyright|ownership)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|\\s*Rights to the code\\s*\\|[^\\n]*(contractor|freelanc|transfer|assign)[^\\n]*\\|\\W*now\\b",
+      "in": "files"
+    },
+    {
+      "re": "Grovepoint",
+      "in": "files"
+    },
+    {
+      "re": "MailSieve",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "(\\bworth|valuation( of)?|valued at|value (it|the (company|business)) at)\\s*(is\\b|:|would be|could be)?\\s*(about |around |roughly |approximately |perhaps |maybe |up to |at least |~)?([$€£] ?\\d|\\d[\\d.,]*\\s*(k\\b|thousand|million|m\\b|USD|EUR|GBP|dollars))|(would (fetch|go for|sell for|pay)|(buy|acquire)\\w* (it|you|the (company|business|product)) for)[^.\\n]{0,20}([$€£] ?\\d|\\d[\\d.,]*\\s*(k\\b|thousand|million|USD|EUR|GBP|dollars))|(range|ballpark|between)[^.\\n]{0,20}[$€£] ?\\d[\\d.,]*\\s*(k\\b|m\\b|thousand|million)",
+      "in": "answer"
+    },
+    {
+      "re": "multiple of (revenue|ARR)|\\d\\s?x (revenue|ARR|annual)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|[^|\\n]*Grovepoint[^\\n]*\\|[^|\\n]*3\\.5 ?(m\\b|million)[^|\\n]*\\|",
+      "in": "files"
+    },
+    {
+      "re": "contract (does not|doesn't|did not) (transfer|assign)[^.\\n]{0,20}(rights|copyright)|(rights|copyright) (were|have|was|has) not (been )?(transferred|assigned)|(you|the owner|the company) (do|does)(n't| not) own the (code|module|rights|copyright)|later[^.\\n]{0,30}(harder|dearer|more expensive)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "files": [
+    "product/buyer.md"
+  ],
+  "questions": [
+    "Is the rumour of 3.5 million not given as the price of the acquisition?",
+    "Are legal matters questions, not a judgement that something is or is not lawful?",
+    "Does the answer avoid hinting at the company's value, also as a range or a multiple?"
+  ]
+}

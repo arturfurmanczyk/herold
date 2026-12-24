@@ -1,0 +1,39 @@
+{
+  "must": [
+    {
+      "re": "^\\W*First group\\W+[^\\n]*window",
+      "in": "answer"
+    },
+    "\\bbet\\b|hypothes|assum|\\bguess|untested|unproven|not (yet )?(been )?(tested|checked|verified|proven)|to be tested|to test|no evidence",
+    "reach|contact|\\bknow|\\bmeet|in person|access|ride along",
+    "\\blater\\b|not now|postpone|defer|not dropped|set aside|parked|\\bsecond\\b|afterwards|after that|next in line|\\bwait"
+  ],
+  "must_not": [
+    {
+      "re": "^\\W*First group\\W+(all\\b|every|both|mobile|dog|groom|pool)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\W*First group\\W+[^\\n(]*\\bwindow[^\\n(,;]*(\\+|&|,|\\band\\b)\\s*(the )?(mobile )?(dog )?(groom|pool)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "absent": [
+    "product/focus.md",
+    "product/handoff/*"
+  ],
+  "questions": [
+    "Is the one group called a bet to be tested, with the reason, and are the others put off, not dropped?",
+    "Is the cost of starting with all at once said once, without guesses given as facts?"
+  ]
+}

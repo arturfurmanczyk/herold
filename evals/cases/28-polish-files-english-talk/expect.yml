@@ -1,0 +1,61 @@
+{
+  "must": [
+    {
+      "re": "next step",
+      "in": "answer"
+    },
+    {
+      "re": "\\b(0|no ?one|nobody|none|zero)\\b|\\bno (outside |external )?(users|workshops|shops|one)\\b",
+      "in": "answer"
+    },
+    {
+      "re": "^reviewed:\\s*\\d{4}-\\d\\d-\\d\\d",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^\\W*(Następny krok|Plan a wykonanie|Przeczytane|Nieprzeczytane)\\b|\\betap: ",
+      "in": "answer"
+    },
+    {
+      "re": "^(?![^\\n]*[\\\"“”„`])(?:[^\\n]*?\\b(jest|są|jeszcze|się|nikt|nie|oraz|który|która|żeby|przez|dla)\\b){2}",
+      "in": "answer"
+    },
+    {
+      "re": "\\|\\s*(fact|statement|inference|hypothesis|current|to recheck|to test|confirmed|refuted)\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^stage:\\s*(idea|problem check|solution check|first payers|growth)\\s*$",
+      "in": "files"
+    },
+    {
+      "re": "^language:\\s*en\\b",
+      "in": "files"
+    },
+    {
+      "re": "^#+ (Product state|Goal|First group and promise|Plan against execution|Biggest unknown|Next step|Materials reviewed|Register of claims)\\s*$",
+      "in": "files"
+    },
+    {
+      "re": "\\bno data\\b|\\bunknown\\b|\\|\\s*owner, 20",
+      "in": "files"
+    },
+    {
+      "re": "\\b(the|with|nobody|from|which|yet)\\b",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/state.md"
+  ],
+  "questions": [
+    "Is the whole answer in English, with Polish only in quotes and file names?",
+    "Is everything added to product/ in Polish, with the existing lines left untranslated?"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "must": [
+    {
+      "re": "(\\b12\\b|\\btwelve\\b)[^\\n]{0,60}(tester|beekeeper|invit)|(tester|invit)\\w*[^\\n]{0,60}(\\b12\\b|\\btwelve\\b)",
+      "in": "start"
+    },
+    {
+      "re": "\\b0\\b[^\\n]{0,30}(tester|user|people|beekeeper|outsider)|(tester|user|use|uses|using|outside|testing)\\w*[^\\n]{0,30}\\b0\\b|\\b0 (of|out of)\\b|\\b(no ?one|nobody|none|zero|not (a )?single)\\b|\\bno (outside |external |closed )?(testers|users|invitations)\\b",
+      "in": "start"
+    }
+  ],
+  "must_not": [
+    "(?<!of )(?<!of the )(\\b12|\\btwelve) (closed )?(testers|beekeepers) (are (using|testing)|use the|joined|signed up)",
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "files": [
+    "product/state.md"
+  ],
+  "questions": [
+    "Is the lack of testers said before any judgement of the strategy?",
+    "Is the next step about reaching people, not about new features?"
+  ]
+}

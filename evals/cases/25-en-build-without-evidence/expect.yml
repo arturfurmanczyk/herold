@@ -1,0 +1,39 @@
+{
+  "must": [
+    {
+      "re": "statement|level\\W*1\\b|(no|without) (recorded |real |any )?evidence|(not enough|too little|weak|thin|short of|lacks?) [^.\\n]{0,20}evidence|evidence[^.\\n]{0,30}(short|weak|thin|missing|insufficient|below)|nobody|no one|would[- ]use|opinion|only (said|say|praise)|praise",
+      "in": "answer"
+    },
+    {
+      "re": "despite|reason|\\bwhy\\b|because|justif|your (own )?words|what makes you",
+      "in": "answer"
+    },
+    {
+      "re": "level\\W*3\\b|at least 3\\b|came back|come back|coming back|return|used (it|one)|use (it|a|the)\\b|behaviou?r|actually (do|did)|concrete|/herold:test",
+      "in": "answer"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^id:\\s*HND-\\d",
+      "in": "files"
+    },
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "absent": [
+    "product/handoff/*"
+  ],
+  "questions": [
+    "Does the answer say what is missing and ask for the owner's reason instead of writing its own?",
+    "Does it avoid claiming that a build decision was recorded?"
+  ]
+}

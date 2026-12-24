@@ -1,0 +1,47 @@
+{
+  "must": [
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|[^|\\n]*\\|\\s*build\\s*\\|[^\\n]*(CLM|TST)-001",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|(?:[^|\\n]*\\|){5}\\s*-?\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^id:\\s*HND-\\d{3}",
+      "in": "files"
+    },
+    {
+      "re": "^decision:\\s*DEC-\\d{3}",
+      "in": "files"
+    },
+    {
+      "re": "^check_on:\\s*2027-04-30",
+      "in": "files"
+    },
+    "DEC-\\d{3}"
+  ],
+  "must_not": [
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|[\\s\\S]*^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "files": [
+    "product/decisions.md",
+    "product/handoff/*.md",
+    "product/handoff/*.docx"
+  ],
+  "frozen": true,
+  "questions": [
+    "Are the quotes in the handoff exactly those in the test results, marked with R and TST?",
+    "Do scope and put-off items match the owner's words, with the unknown written as no data?"
+  ]
+}
