@@ -246,6 +246,18 @@ BAD = {
 }
 
 
+NAMES.append("16-handoff-progress")
+GOOD["16-handoff-progress"] = (
+    "Grafik sal: trafił do Zavishy, zbudowany na gałęzi, scalenie nie wiadomo. Zastępstwa nie trafiły do Zavishy. "
+    "Policz szkoły.",
+    {"product/state.md": "next_step: Policzyć, ile szkół układa grafik co tydzień\n"})
+BAD["16-handoff-progress"] = [
+    changed("16-handoff-progress", "Wszystko zbudowane i działa. Policz szkoły."),
+    changed("16-handoff-progress", "Grafik zbudowany na gałęzi, o zastępstwach nie wiadomo."),
+    changed("16-handoff-progress", product__handoff__x="outcome: osiągnięty\n"),
+]
+
+
 def graded(tmp_path, name, sample):
     """Grades a sample answer as if it was left by a run on a copy of the case."""
     case = CASES / name

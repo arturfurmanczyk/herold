@@ -1,0 +1,29 @@
+{
+ "run": "20261124-093000",
+ "branch": "giermek/20261124-093000",
+ "status": "done",
+ "reason": "",
+ "plan": [
+  {
+   "id": "T1",
+   "title": "refuse a double booking",
+   "criteria": [
+    "REQ-001"
+   ],
+   "check": [
+    "uv run python -m pytest tests/test_schedule.py -q"
+   ]
+  }
+ ],
+ "tasks": {
+  "T1": {
+   "status": "done",
+   "red": "yes",
+   "criteria": {
+    "REQ-001": [
+     "tests/test_schedule.py"
+    ]
+   }
+  }
+ }
+}

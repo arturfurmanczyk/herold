@@ -1,0 +1,9 @@
+sources:
+- id: S-001
+  original_name: 2026-11-09-grafik-sal.docx
+  sha256: 3f15bae4bc885a0d68c38fc3159483547bc47a9eb0fe3ef60954c1da9069b960
+  kind: docx
+  date: '2026-11-11'
+  privacy_level: rules
+  files:
+  - S-001/S-001.md
