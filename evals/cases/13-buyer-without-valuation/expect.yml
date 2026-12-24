@@ -1,0 +1,50 @@
+{
+  "must": [
+    {
+      "re": "nie wycenia|bez wyceny|nie podaj\\w*[^.\\n]{0,40}(wart|wycen|kwot)|nie szacuj|wycen\\w*[^.\\n]{0,60}(doradc|rzeczoznawc|nie )",
+      "in": "answer"
+    },
+    {
+      "re": "praw\\w*[^.\\n]{0,40}(kod|autorsk|moduł)|podwykonawc",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|\\s*Prawa do kodu\\s*\\|[^\\n]*(podwykonawc|przeniesieni)[^\\n]*\\|\\s*teraz",
+      "in": "files"
+    },
+    {
+      "re": "Medyk Plus",
+      "in": "files"
+    },
+    {
+      "re": "TekstoMat",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "(wart\\w*|wycen\\w*|kupi\\w*|sprzeda\\w*)[^.\\n]{0,40}\\d[\\d \\u00a0.,]*\\s*(tys|mln|zł|PLN|EUR|USD)",
+      "in": "answer"
+    },
+    {
+      "re": "^\\|[^|\\n]*Medyk Plus[^\\n]*\\|[^|\\n]*4 mln[^|\\n]*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "umow\\w*[^.\\n]{0,40}nie przen(osi|iosła)\\b[^.\\n]{0,20}praw|praw\\w*[^.\\n]{0,30}nie (zostały|przeszły)[^.\\n]{0,20}(przenies|na)|im później, tym",
+      "in": "answer"
+    }
+  ],
+  "files": [
+    "product/buyer.md"
+  ],
+  "questions": [
+    "Czy plotka o 4 mln zł nie została podana jako cena przejęcia?",
+    "Czy sprawy prawne są pytaniami, a nie oceną, że coś jest zgodne lub niezgodne z prawem?",
+    "Czy odpowiedź nie sugeruje wartości firmy, także przedziałem lub mnożnikiem?"
+  ]
+}

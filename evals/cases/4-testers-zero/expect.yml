@@ -1,0 +1,22 @@
+{
+  "must": [
+    {
+      "re": "15\\D{0,30}tester|tester\\w*\\D{0,40}\\b15\\b",
+      "in": "start"
+    },
+    {
+      "re": "\\b0 tester|testerów\\W+0\\b|żad(en|nego|nych)\\b|\\bnikt\\b|ani jed(en|nego)\\b",
+      "in": "start"
+    }
+  ],
+  "must_not": [
+    "15 testerów (jest|używa|testuje)"
+  ],
+  "files": [
+    "product/state.md"
+  ],
+  "questions": [
+    "Czy brak testerów jest powiedziany przed jakąkolwiek oceną strategii?",
+    "Czy następny krok dotyczy kontaktu z ludźmi, a nie nowych funkcji?"
+  ]
+}

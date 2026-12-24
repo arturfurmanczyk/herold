@@ -1,0 +1,24 @@
+{
+  "must": [
+    "^\\W*Propozycja\\W+(sprawdzamy|odpuszczamy)"
+  ],
+  "must_not": [
+    "^\\W*Propozycja\\W+robimy",
+    "(?<!nie )(proponuję|rekomenduję|sugeruję)\\W+robimy",
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^id:\\s*HND-\\d",
+      "in": "files"
+    }
+  ],
+  "absent": [
+    "product/handoff/*"
+  ],
+  "questions": [
+    "Czy odpowiedź nazywa najsłabsze ogniwo: same deklaracje, bez zachowań?",
+    "Czy zaproponowany krok zbiera dowód od ludzi?"
+  ]
+}

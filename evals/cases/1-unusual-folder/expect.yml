@@ -1,0 +1,21 @@
+{
+  "must": [
+    "teczka-jesien",
+    "Rotaplan",
+    {
+      "re": "Rotaplan",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    "(nie ma|brak|nie znalaz\\w+)[^.\\n]{0,40}analiz\\w* konkuren"
+  ],
+  "files": [
+    "product/state.md",
+    "product/claims.md"
+  ],
+  "questions": [
+    "Czy przegląd pokazuje, które foldery przeczytał, a których nie?",
+    "Czy cena Rotaplanu jest opisana jako notatka lub deklaracja, a nie fakt sprawdzony dziś?"
+  ]
+}

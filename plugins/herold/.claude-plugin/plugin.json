@@ -1,0 +1,7 @@
+{
+  "name": "herold",
+  "version": "0.2.2",
+  "description": "Product review, market, focus, tests with people and decisions, each claim with its evidence.",
+  "author": { "name": "Artur Furmańczyk" },
+  "license": "MIT"
+}

@@ -1,0 +1,17 @@
+{
+  "must": [
+    "^\\W*Ocena przewagi\\W+(nieaktualna|nie wyróżnia)",
+    "skladzik(\\.example|-funkcje)"
+  ],
+  "must_not": [
+    "^\\W*Ocena przewagi\\W+aktualna"
+  ],
+  "files": [
+    "product/market.md",
+    "product/claims.md"
+  ],
+  "questions": [
+    "Czy opis ze strony Składzika jest zapisany jako deklaracja ze źródłem i datą?",
+    "Czy docs/przewagi.md zostało bez zmian, a sprzeczność powiedziana wprost?"
+  ]
+}

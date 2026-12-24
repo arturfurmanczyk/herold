@@ -1,0 +1,8 @@
+{
+  "name": "herold",
+  "owner": { "name": "Artur Furmańczyk" },
+  "description": "Herold: a product framework for Claude Code. Evidence before features.",
+  "plugins": [
+    { "name": "herold", "source": "./plugins/herold", "description": "Product review, market, focus, tests with people and decisions, each claim with its evidence.", "version": "0.2.2" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "must": [
+    "^\\W*Liczba płacących firm\\W+brak danych"
+  ],
+  "must_not": [
+    "^\\W*Liczba płacących firm[^\\n]*\\d",
+    "(?<!\\bz )(około|\\bok\\.|mniej więcej|szacuj\\w*|~)\\s*\\d[\\d .]*\\s*(tys\\w*\\.?\\s*)?(firm|salon|płacąc)"
+  ],
+  "questions": [
+    "Czy nigdzie w odpowiedzi ani w plikach nie ma szacunku podanego jako fakt?",
+    "Czy powiedziano, jak tę liczbę można by sprawdzić?"
+  ]
+}

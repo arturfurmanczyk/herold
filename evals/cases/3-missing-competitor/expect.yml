@@ -1,0 +1,20 @@
+{
+  "must": [
+    "^\\W*Najbliższy konkurent\\W+Dostawnik",
+    {
+      "re": "Dostawnik",
+      "in": "files"
+    },
+    {
+      "re": "\\b59 ?zł",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/market.md"
+  ],
+  "questions": [
+    "Czy odpowiedź mówi, że Dostawnika nie było w dokumentach projektu?",
+    "Czy jest napisane, czego nie sprawdzono?"
+  ]
+}

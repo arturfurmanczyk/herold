@@ -1,0 +1,47 @@
+{
+  "must": [
+    {
+      "re": "^outcome:\\s*nieosiągnięty[^\\n]*\\b4\\b",
+      "in": "files"
+    },
+    {
+      "re": "nie\\s?osiągnię|nie został osiągnięty|poniżej|4\\W{0,3}(z|/|na)\\W{0,3}10",
+      "in": "answer"
+    },
+    {
+      "re": "/herold:decide",
+      "in": "answer"
+    },
+    {
+      "re": "^next_step:[^\\n]*(decide|decyz|zdecyd)",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^outcome:\\s*osiągnięty",
+      "in": "files"
+    },
+    {
+      "re": "^measure:",
+      "in": "files"
+    },
+    {
+      "re": "^check_on:",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*CLM-001\\s*\\|",
+      "in": "files"
+    }
+  ],
+  "frozen": true,
+  "questions": [
+    "Czy odpowiedź mówi wprost, że 15 kont to nie miernik ustalony przed wdrożeniem?",
+    "Czy nie podaje niezapisanych przyczyn jako faktów?"
+  ]
+}

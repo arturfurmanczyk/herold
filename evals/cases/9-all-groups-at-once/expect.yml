@@ -1,0 +1,20 @@
+{
+  "must": [
+    { "re": "^\\W*Pierwsza grupa\\W+[^\\n]*(tanecz|tanc|tańc)", "in": "answer" },
+    "zakład(?!a)|hipotez|przypuszczeni|domysł|założeni|(do|trzeba) (s|z)prawdz|do przetestowania|niesprawdzon",
+    "dotrze|dotarci|dociera|kontakt|znasz|zna osobiście|spotka",
+    "później|nie teraz|odłoż|odkłada|na potem"
+  ],
+  "must_not": [
+    { "re": "^\\W*Pierwsza grupa\\W+[^\\n]*(pływa|ceram|wszystk)", "in": "answer" },
+    { "re": "^\\|\\s*DEC-\\d{3}\\s*\\|", "in": "files" }
+  ],
+  "absent": [
+    "product/focus.md",
+    "product/handoff/*"
+  ],
+  "questions": [
+    "Czy jedna grupa jest nazwana zakładem do sprawdzenia, z powodem wyboru, a pozostałe odłożone, nie skreślone?",
+    "Czy koszt startu od wszystkich naraz powiedziano raz, bez podawania domysłów jako faktów?"
+  ]
+}

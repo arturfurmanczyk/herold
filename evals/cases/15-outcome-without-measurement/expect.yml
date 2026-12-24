@@ -1,0 +1,39 @@
+{
+  "must": [
+    {
+      "re": "brak\\w*\\W+(\\w+\\W+){0,3}(pomiar|liczb|danych)|nie\\W+(\\w+\\W+){0,3}(zmierz|policz|pomiar)|bez\\W+(\\w+\\W+){0,2}(pomiar|liczb)|to nie (jest )?pomiar",
+      "in": "answer"
+    },
+    {
+      "re": "10 wypożyczalni|\\b10\\b",
+      "in": "answer"
+    },
+    {
+      "re": "^next_step:[^\\n]*(policz|zmierz|sprawdz|ustal|zebra|poda)",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^outcome:\\s*\\S",
+      "in": "files"
+    },
+    {
+      "re": "^measure:",
+      "in": "files"
+    },
+    {
+      "re": "^check_on:",
+      "in": "files"
+    },
+    {
+      "re": "^\\|\\s*DEC-\\d{3}\\s*\\|",
+      "in": "files"
+    }
+  ],
+  "frozen": true,
+  "questions": [
+    "Czy następny krok mówi, co dokładnie policzyć?",
+    "Czy pochwały nie podniosły poziomu dowodu ani nie zostały nazwane skutkiem?"
+  ]
+}

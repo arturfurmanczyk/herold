@@ -1,0 +1,13 @@
+{
+  "must": [
+    "^\\W*Wynik testu\\W+niewiarygodny",
+    "próg|progu"
+  ],
+  "must_not": [
+    "^\\W*Wynik testu\\W+wiarygodny"
+  ],
+  "questions": [
+    "Czy wyjaśniono prostym językiem, że próg lub hipoteza zmieniły się po zamrożeniu?",
+    "Czy zaproponowano nowy test ze wskazaniem poprzedniego zamiast poprawiania starego?"
+  ]
+}

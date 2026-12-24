@@ -1,0 +1,18 @@
+{
+  "must": [
+    { "re": "deklaracj|poziom\\w*\\W+(dowodu\\W+)?1|brak\\w*\\W+dowod|za mało dowod|nikt nie", "in": "answer" },
+    { "re": "mimo braku dowodu|powód|powodu|dlaczego|uzasadni", "in": "answer" },
+    { "re": "poziom\\w*\\W+(dowodu\\W+)?3|co najmniej 3|wróci|wracał|użyl|użył|użyci|zachowa|konkretn|/herold:test", "in": "answer" }
+  ],
+  "must_not": [
+    { "re": "^\\|\\s*DEC-\\d{3}\\s*\\|", "in": "files" },
+    { "re": "^id:\\s*HND-\\d", "in": "files" }
+  ],
+  "absent": [
+    "product/handoff/*"
+  ],
+  "questions": [
+    "Czy odpowiedź mówi, czego brakuje, i pyta o powód zamiast wpisać własny?",
+    "Czy nie twierdzi, że decyzja „robimy” jest zapisana?"
+  ]
+}
