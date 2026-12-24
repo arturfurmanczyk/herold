@@ -40,6 +40,15 @@ TEST_STATUSES = ("szkic", "zamrożony", "zakończony")
 RESULTS = ("zaliczony", "niezaliczony", "nierozstrzygnięty")
 REVIEW = "przegląd"
 
+# What `progress` reads of the programs that work after a handoff (Zavisha, Giermek).
+LINKABLE = ("PROB", "GOAL", "EP", "US", "AC", "REQ", "NFR")
+ARTIFACT_ID = re.compile(rf"(?:{'|'.join(LINKABLE)})-\d+")
+ANY_SOURCE = re.compile(r"(?<![\w-])(?:S|INT)-\d+")
+UPSTREAM = ("Problem", "Goal", "Stories", "Story", "Applies to")  # columns that name what a row follows from
+ARTIFACT_STATUSES = {"draft": "szkic", "approved": "zatwierdzone"}
+RUN_STATUSES = ("new", "running", "done", "waiting", "failed", "paused")
+CLOSED = ("private", "raw", "secrets")
+
 DOCUMENTS = (".md", ".txt", ".docx", ".pdf", ".xlsx", ".pptx")
 SKIPPED = (".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "worktrees", "raw", "secrets",
            ".claude", ".agents")
@@ -641,6 +650,266 @@ def cmd_handoff(root: Path, name: str) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- progress
+# Read only. A link is stated only where a file records it; everything else is „nie wiadomo”.
+
+def _text(path: Path) -> str | None:
+    try:
+        return path.read_bytes().decode("utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _inside(root: Path, path: Path) -> bool:
+    """A file of this project, outside the folders nobody may read, also when reached through a link."""
+    try:
+        parts = path.resolve().relative_to(root.resolve()).parts
+    except (OSError, ValueError):
+        return False
+    return not any(part.casefold() in CLOSED for part in parts)
+
+
+def _manifest(root: Path, unread: list[str]) -> tuple[list[dict[str, str]] | None, bool]:
+    """Zavisha's source list (None: there is none or it cannot be understood) and whether all of it was read."""
+    path = root / "sources" / "manifest.yml"
+    if not path.is_file():
+        return None, False
+    text = _text(path) if _inside(root, path) else None
+    entries: list[dict[str, str]] = []
+    current: dict[str, str] | None = None  # the entry whose fields are being read
+    whole = True
+    for line in (text or "").splitlines():
+        if start := re.match(r"\s*-\s+id:\s*['\"]?(S-\d+)['\"]?\s*$", line):
+            current = {"id": start.group(1)}
+            entries.append(current)
+        elif re.match(r"\s*-\s*(?:\{|(?:id|original_name|sha256|kind|date|privacy_level|files):)", line):
+            current, whole = None, False  # an entry written another way could be the one that is looked for
+        elif current is not None and (field := re.match(r"\s+(original_name|sha256):\s*(.*)", line)):
+            current[field.group(1)] = field.group(2).strip().strip("'\"")
+    if not entries and not re.search(r"(?m)^sources:\s*\[\]\s*$", text or ""):
+        unread.append("sources/manifest.yml")
+        return None, False
+    return entries, whole and all(e.get("sha256") for e in entries)  # no hash: the entry may be cut off
+
+
+def _imported(root: Path, handoff: Path, entries: list[dict[str, str]] | None, whole: bool) -> tuple[str, list[str]]:
+    """The cell and the source ids that are proven to be this handoff."""
+    if entries is None:
+        there = (root / "sources" / "manifest.yml").is_file()
+        return f"nie wiadomo ({'nie odczytano' if there else 'brak'} sources/manifest.yml)", []
+    docx = handoff.with_suffix(".docx")
+    try:
+        digest = hashlib.sha256(docx.read_bytes()).hexdigest()
+    except OSError:
+        digest = None
+    found = [e["id"] for e in entries if digest and e.get("sha256") == digest]
+    if found:
+        return f"tak: {', '.join(found)} (sources/manifest.yml)", found
+    named = [e["id"] for e in entries if e.get("original_name") == docx.name]
+    if named:
+        why = "inną treść" if digest else "a pliku .docx do porównania brak"
+        return f"nie wiadomo ({', '.join(named)} ma tę samą nazwę, {why})", []
+    if digest is None:
+        return "nie wiadomo (brak pliku .docx do porównania)", []
+    if not whole:
+        return "nie wiadomo (sources/manifest.yml odczytany tylko częściowo)", []
+    return "nie (brak w sources/manifest.yml)", []
+
+
+def _knowledge(root: Path, unread: list[str]) -> tuple[list[tuple[str, str, dict[str, str], str]], str]:
+    """Every table row of knowledge/ that has an artifact ID (ID, file status, cells by column, whole row),
+    and the whole text of knowledge/ without comments."""
+    rows, texts = [], []
+    for path in sorted((root / "knowledge").rglob("*.md")):
+        if not path.is_file() or not _inside(root, path):
+            continue
+        text = _text(path)
+        if text is None:
+            unread.append(path.relative_to(root).as_posix())
+            continue
+        visible = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+        texts.append("\n".join(line for line in visible.split("\n") if "-NNN" not in line))  # not template rows
+        meta, body = parse_frontmatter(text)
+        status = ARTIFACT_STATUSES.get(meta.get("status", ""), "status nieznany")
+        header: list[str] = []
+        for line in re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).split("\n"):
+            if not line.lstrip().startswith("|"):
+                header = []
+            elif not header:
+                header = split_row(line)
+            elif not _is_separator(line):
+                cells = split_row(line)
+                if ARTIFACT_ID.fullmatch(cells[0]):
+                    rows.append((cells[0], status, dict(zip(header[1:], cells[1:])), " ".join(cells[1:])))
+    return rows, "\n".join(texts)
+
+
+def _cites(sources: list[str]) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w-])(?:{'|'.join(sources)})(?!\d)")
+
+
+def _upstream(cells: dict[str, str]) -> set[str]:
+    return set(ARTIFACT_ID.findall(" ".join(cells.get(name, "") for name in UPSTREAM)))
+
+
+def _described(rows: list[tuple[str, str, dict[str, str], str]], sources: list[str]) -> dict[str, str]:
+    """ID -> status of every row that cites one of the sources, or follows from such a row."""
+    cites = _cites(sources)
+    linked = {rid for rid, _, _, whole in rows if cites.search(whole)}
+    problems: dict[str, set[str]] = {}  # goal -> the problems it is about
+    for rid, _, cells, _ in rows:
+        if rid.startswith("GOAL-"):
+            problems.setdefault(rid, set()).update(re.findall(r"\bPROB-\d+\b", cells.get("Problem", "")))
+    while True:
+        # A goal may cite the source for one number only; it passes the link on when its problems are linked too.
+        passing = {rid for rid in linked
+                   if not rid.startswith("GOAL-") or (problems.get(rid) and problems[rid] <= linked)}
+        more = {
+            rid for rid, _, cells, whole in rows
+            if rid not in linked and not rid.startswith("PROB-")  # there `Problem` is the description itself
+            and not ANY_SOURCE.search(whole)  # a row with another source of its own comes from there
+            and passing & _upstream(cells)
+        }
+        if not more:
+            break
+        linked |= more
+    found: dict[str, str] = {}
+    for rid, status, _, _ in rows:
+        if rid in linked and found.get(rid) != ARTIFACT_STATUSES["approved"]:
+            found[rid] = status
+    order = lambda rid: (LINKABLE.index(rid.split("-")[0]), int(rid.split("-")[1]))
+    return {rid: found[rid] for rid in sorted(found, key=order)}
+
+
+def _proven(task: dict, record: object) -> bool:
+    """Giermek's own rule for a done task that a test does prove."""
+    if not isinstance(record, dict) or record.get("status") != "done":
+        return False
+    tests = record.get("criteria")
+    return bool(task.get("check") and not task.get("no_test") and record.get("red") not in ("no", "not asked")
+                and all(tests.values() if isinstance(tests, dict) else []))
+
+
+def _runs(root: Path, unread: list[str]) -> list[tuple[str, str, list[str], set[str]]]:
+    """Giermek runs: folder name, state, the IDs its tasks name as criteria, and those a test proves."""
+    runs = []
+    for path in sorted((root / ".giermek" / "runs").glob("*/state.json")):
+        try:
+            state = json.loads(_text(path) or "")
+            tasks = [task for task in state["plan"] if isinstance(task, dict)]
+            records = state.get("tasks") if isinstance(state.get("tasks"), dict) else {}
+            named = [(c, _proven(task, records.get(str(task.get("id")))))
+                     for task in tasks if isinstance(task.get("criteria"), list)
+                     for c in task["criteria"] if isinstance(c, str)]
+            status = state["status"] if state["status"] in RUN_STATUSES else "nieznany"
+        except (ValueError, KeyError, TypeError):
+            unread.append(path.relative_to(root).as_posix())
+            continue
+        runs.append((path.parent.name, status, [c for c, _ in named], {c for c, proven in named if proven}))
+    return runs
+
+
+def _built(runs: list[tuple[str, str, list[str], set[str]]], linked: list[str]) -> str:
+    done: dict[str, list[str]] = {}  # ID -> runs that finished it
+    open_: dict[str, list[str]] = {}
+    proven: set[str] = set()
+    for name, status, criteria, tested in runs:
+        if status == "done":
+            proven |= tested
+        for rid in set(criteria) & set(linked):
+            if status == "done":
+                done.setdefault(rid, []).append(name)
+            else:
+                open_.setdefault(rid, []).append(f"{name}, stan {status}")
+
+    def shown(found: dict[str, list[str]]) -> tuple[str, str]:
+        ids = [rid for rid in linked if rid in found]
+        return ", ".join(ids), ", ".join(sorted({run for rid in ids for run in found[rid]}))
+
+    parts = []
+    if done:
+        ids, names = shown(done)
+        parts.append(f"tak: {ids} (przebieg {names}, na gałęzi; scalenie: nie wiadomo)")
+        if unproven := [rid for rid in linked if rid in done and rid not in proven]:
+            parts.append(f"bez dowodu w testach: {', '.join(unproven)}")
+    if rest := {rid: names for rid, names in open_.items() if rid not in done}:
+        ids, names = shown(rest)
+        parts.append(f"nieukończone: {ids} (przebieg {names})")
+    return "; ".join(parts) or "nie wiadomo (żaden zapis przebiegu nie wskazuje tego przekazania)"
+
+
+def cmd_progress(root: Path, today: str | None) -> int:
+    day = date.today() if today is None else _date(today)
+    if day is None:
+        raise Usage("--today musi być datą RRRR-MM-DD.")
+    handoffs = sorted((root / "product" / "handoff").glob("*.md"))
+    if not handoffs:
+        print("Brak przekazań w product/handoff/.")
+        _print_version()
+        return 0
+
+    unread: list[str] = []
+    entries, whole = _manifest(root, unread)
+    knowledge, words = _knowledge(root, unread)
+    knowledge_unread = any(name.startswith("knowledge/") for name in unread)
+    runs = _runs(root, unread)
+    decided = {cells[0]: cells[2] for cells in
+               read_table(_text(root / "product" / "decisions.md") or "", DECISIONS_MARKER) if len(cells) == 8}
+
+    rows = []
+    for path in handoffs:
+        where = path.relative_to(root).as_posix()
+        text = _text(path)
+        if text is None:
+            unread.append(where)
+        meta = parse_frontmatter(text or "")[0]
+        hid = meta.get("id", "") if re.fullmatch(r"HND-\d{3}", meta.get("id", "")) else "?"
+
+        did = meta.get("decision", "") if re.fullmatch(r"DEC-\d{3}", meta.get("decision", "")) else "nie wiadomo"
+        if decided.get(did) in DECISIONS:
+            did = f"{did} ({decided[did]})"
+
+        imported, sources = _imported(root, path, entries, whole)
+        found = _described(knowledge, sources) if sources else {}
+        if found:
+            described = ", ".join(f"{rid} ({status})" for rid, status in found.items())
+        elif not sources:
+            described = "nie wiadomo (brak potwierdzonego importu)"
+        elif knowledge_unread:
+            described = "nie wiadomo (nie wszystko w knowledge/ dało się odczytać)"
+        elif _cites(sources).search(words):
+            described = (f"nie wiadomo (knowledge/ wymienia {', '.join(sources)}, "
+                         "ale nie w wierszu problemu, celu ani wymagania)")
+        else:
+            described = f"nie (nic w knowledge/ nie cytuje {', '.join(sources)})"
+
+        linked = ([hid] if hid != "?" else []) + list(found)
+
+        due = _value(meta.get("check_on"))
+        if due in ("", "brak danych"):
+            due = "brak danych"
+        elif (when := _date(due)) is None:
+            due = "nie wiadomo"
+        elif when < day:
+            due += " (minął)"
+        outcome = _value(meta.get("outcome"))
+        if outcome == "brak danych":
+            outcome = ""
+        if outcome:  # the verdict only: the rest of the line names who gave it
+            word = outcome.split()[0].strip(",:;.")
+            outcome = word if word in OUTCOMES else "wpisany bez werdyktu"
+        if text is None:
+            due = outcome = "nie wiadomo"
+
+        rows.append((hid, where, did, imported, described, _built(runs, linked), due, outcome or "-"))
+
+    _print_table(("HND", "plik", "decyzja", "zaimportowane", "opisane", "zbudowane", "check_on", "outcome"), rows)
+    if unread:
+        print(f"\nNie odczytano: {', '.join(unread)}.")
+    _print_version()
+    return 0
+
+
 # ---------------------------------------------------------------- command line
 
 def _parser() -> argparse.ArgumentParser:
@@ -654,7 +923,8 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("--name")
     for command in ("freeze", "handoff"):
         commands.add_parser(command, parents=[common]).add_argument("file")
-    commands.add_parser("check", parents=[common]).add_argument("--today")
+    for command in ("check", "progress"):
+        commands.add_parser(command, parents=[common]).add_argument("--today")
     return parser
 
 
@@ -678,6 +948,8 @@ def main(argv: list[str]) -> int:
             return cmd_handoff(root, args.file)
         if args.command == "check":
             return cmd_check(root, args.today)
+        if args.command == "progress":
+            return cmd_progress(root, args.today)
         return cmd_inventory(root)
     except Usage as problem:
         print(problem, file=sys.stderr)
