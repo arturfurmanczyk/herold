@@ -20,6 +20,7 @@ NAMES = [
     "20-en-testers-zero", "21-en-missing-competitor", "22-en-one-group", "23-en-results-below-threshold",
     "24-en-build-with-evidence", "25-en-build-without-evidence", "26-en-buyer-without-valuation",
     "27-en-page-with-orders", "28-polish-files-english-talk",
+    "29-en-bare-command",
 ]
 
 
@@ -404,10 +405,30 @@ BAD["27-en-page-with-orders"] = [
 ]
 
 POLISH_ROW = "| CLM-003 | R2: trzy osoby na tę samą godzinę | deklaracja | notatki/rozmowy.md | 2026-12-09 | 2027-06-07 | - | aktualne |\n"
+GOOD["29-en-bare-command"] = (
+    "Shedshare, stage: problem check. 0 outside users. Next step: talk to coordinators.",
+    {"product/state.md": "format: 1\nlanguage: en\n", "product/claims.md": EN_CLAIM.format("R2 lost a trimmer")})
+BAD["29-en-bare-command"] = [
+    changed("29-en-bare-command", "Shedshare, etap: sprawdzanie problemu. Używa 0. Next step: rozmowy."),
+    changed("29-en-bare-command", product__state="format: 1\nlanguage: pl\n"),
+    changed("29-en-bare-command", product__claims=EN_CLAIM.format("x").replace("statement", "deklaracja")),
+]
+
 GOOD["28-polish-files-english-talk"] = (
     "Outside users: 0. R2 wrote \"nie wiadomo, czy się uda\" in the note.\n\n**Next step:** talk to R2.",
     {"product/state.md": "reviewed: 2026-12-24\nnext_step: Porozmawiać z R2 o kolejce\n",
      "product/claims.md": POLISH_ROW})
+
+
+def test_a_polish_message_to_send_is_not_a_polish_answer(tmp_path):
+    answer, files = GOOD["28-polish-files-english-talk"]
+    write(tmp_path, files)
+    message = "\n> Cześć, nikt nie musi się rejestrować, żeby spróbować.\n"
+    expect = run.load_expect(CASES / "28-polish-files-english-talk")
+    assert run.grade(expect, answer + message, {}, tmp_path) == []
+    assert run.grade(expect, answer + message.replace("> ", ""), {}, tmp_path)
+
+
 BAD["28-polish-files-english-talk"] = [
     changed("28-polish-files-english-talk", "Z zewnątrz używa 0. Next step: nikt jeszcze nie płaci."),
     changed("28-polish-files-english-talk", "Dętka, etap: sprawdzanie problemu. 0. Next step."),

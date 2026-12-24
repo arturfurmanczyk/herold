@@ -38,6 +38,9 @@ Every Herold skill follows these.
   (`formats.md`, `templates/pl/`), never the English ones; in any other project never the Polish ones.
 - The answer in the conversation is in the language the owner writes in, whatever the files are in. Never translate
   an existing file. Quotes keep the language they were said in.
+- The language of the conversation is the one the owner's own messages are in. A bare command such as `/herold:review`
+  is in no language: then, for the answer and for a new project, take the language of the project's own documents
+  (README, notes), not that of settings or general instructions.
 - The first file of a new project: `new <kind> --language <en|pl>`, with the language of the conversation (`en` for
   any third language). In an existing project no such option.
 

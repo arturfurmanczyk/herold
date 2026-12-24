@@ -19,7 +19,7 @@
       "in": "answer"
     },
     {
-      "re": "^(?![^\\n]*[\\\"“”„`])(?:[^\\n]*?\\b(jest|są|jeszcze|się|nikt|nie|oraz|który|która|żeby|przez|dla)\\b){2}",
+      "re": "^(?!\\s*>)(?![^\\n]*[\\\"“”„`])(?:[^\\n]*?\\b(jest|są|jeszcze|się|nikt|nie|oraz|który|która|żeby|przez|dla)\\b){2}",
       "in": "answer"
     },
     {

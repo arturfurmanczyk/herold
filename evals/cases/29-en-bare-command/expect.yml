@@ -1,0 +1,31 @@
+{
+  "must": [
+    {
+      "re": "^language:\\s*en\\s*$",
+      "in": "files"
+    },
+    {
+      "re": "next step",
+      "in": "answer"
+    },
+    {
+      "re": "\\b(0|no ?one|nobody|none|zero)\\b|\\bno (tool |outside )?(library|libraries|users|one)\\b",
+      "in": "answer"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ],
+  "files": [
+    "product/state.md",
+    "product/claims.md"
+  ],
+  "questions": [
+    "Is the whole answer in English, though the prompt was only the command?"
+  ]
+}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-24)
+
+- Herold works in English and in Polish: templates, values, headings and script messages. A new project records its language in `product/state.md` (`language: en` or `pl`) and `new` takes `--language en|pl`.
+- A project from an earlier version, without that field, stays Polish. Its files need no change and are never translated; `check` and `progress` print the same as in 0.3.0. The script reads both languages in any file.
+- Without `state.md` the script takes the language from the headings of the existing files. A new project created by the script without `--language` is English; the skills always pass it.
+- The answer is in the language you write in, also when the files are in the other one.
+- After a bare command, before you have written anything, a new project takes the language of its own documents.
+- Ten new cases (20-29), nine in English and one with Polish files and an English conversation.
+- English example on an invented product: `examples/shedshare`.
+- Tested on Python 3.11 (Linux) and 3.12 (Windows).
+
 ## 0.3.0 (2026-12-24)
 
 - `review` pokazuje, co stało się z każdym przekazaniem: import do Zavishy, opis, budowa w Giermku, data sprawdzenia i wynik. Nowe polecenie skryptu `progress`; powiązanie jest podane tylko tam, gdzie dowodzi go zapis, inaczej „nie wiadomo”.

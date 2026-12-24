@@ -28,7 +28,8 @@ dowody, potem funkcje.
 > **Następny krok:** zaplanować przez `/herold:test` test problemu z właścicielami piekarni, z progiem ustalonym przed
 > rozmowami, zaczynając od powrotu do R2. [...]
 
-Cała odpowiedź, notatki wejściowe i wszystkie powstałe pliki: [przykład](examples/odbiorek/README.md).
+Cała odpowiedź, notatki wejściowe i wszystkie powstałe pliki: [przykład](examples/odbiorek/README.md). Jest też
+[przykład po angielsku](examples/shedshare/README.md).
 
 ## Polecenia
 

@@ -32,6 +32,15 @@ names are the same in both languages. Quotes stay in the language they were said
 | the owner as a source | `owner` | `właściciel` |
 | lines of the frozen part | `Hypothesis`, `Who we ask`, `Threshold`, `Deadline` | `Hipoteza`, `Kogo pytamy`, `Próg`, `Termin` |
 
+Words the script does not check, but which mean the same in every project:
+
+| Where | English | Polish |
+|---|---|---|
+| `Verdict` (`Ocena`) of a group in `focus.md` | `first`, `later`, `not now` | `pierwsza`, `później`, `nie teraz` |
+| `Verdict today` (`Ocena dziś`) of an advantage in `market.md` | `holds`, `outdated`, `not distinctive` | `aktualna`, `nieaktualna`, `nie wyróżnia` |
+| `When to deal with it` (`Kiedy się tym zająć`) in `buyer.md` | `now`, `before the next customer contract`, `when a buyer shows up` | `teraz`, `przed następną umową z klientem`, `gdy zgłosi się kupujący` |
+| `Source` (`Źródło`) of a page read by a helper | `via a helper` | `przez pomocnika` |
+
 | File | Marker | Columns |
 |---|---|---|
 | `claims.md` | `<!-- herold:claims -->` | ID, Claim, Kind, Source, Checked, Valid until, Evidence, State |

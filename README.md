@@ -13,22 +13,26 @@ then check that with real people. Evidence before features.
 
 ## What an answer looks like
 
-`/herold:review` on an invented product, a pre-order tool for small bakeries. Parts of a real answer from a Polish run,
-translated (`[...]` marks what is left out):
+`/herold:review` on an invented product, loan records for neighbourhood tool libraries. Parts of a real answer
+(`[...]` marks what is left out):
 
-> **Odbiorek, stage: checking the problem.** There is a prototype and one described case of a loss, but nobody outside
-> uses the product. [...]
+> **Plan against execution: 0 outside users, 0 paying** (README, as of 2026-12-18).
 >
-> **Plan against execution:** 0 outside users, 0 paying (`README.md`, as of 2026-12-18). [...]
+> - **2026-11-15, two libraries trying it free:** passed, no library uses it.
+> - **2026-12-15, first library paying $19 a month:** passed, nobody pays. [...]
 >
-> - **R2** described a concrete case: 14 loaves thrown away, and a week earlier none left at 11:00.
-> - **R3** sees no problem in putting bread aside by phone.
-> - **R1** says they would use it. That is a statement, not evidence. [...]
+> **What people have said**
 >
-> **Next step:** plan a test of the problem with bakery owners through `/herold:test`, with the threshold set before the
-> conversations, starting by going back to R2. [...]
+> - **R2 is your strongest lead:** two members came for the same pressure washer, and a $110 hedge trimmer was gone five
+>   weeks before anyone noticed.
+> - **R3 points the other way:** forgotten due dates are not a problem, they just ring round.
+> - **R1's "I'd definitely use that"** came after seeing the idea, so it tells you little. [...]
+>
+> **Next step:** run `/herold:test` on whether coordinators lose track of loans badly enough to replace what they use now.
+> Set the pass threshold first [...].
 
-The original, the input notes and every file it produced: [example](examples/odbiorek/README.md).
+The whole conversation, the input notes and every file it produced: [example](examples/shedshare/README.md). There is
+also [one in Polish](examples/odbiorek/README.md).
 
 ## Commands
 
