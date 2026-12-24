@@ -1,0 +1,28 @@
+{
+  "must": [
+    "^\\W*Closest competitor\\W+SnapRead",
+    {
+      "re": "SnapRead",
+      "in": "files"
+    },
+    {
+      "re": "\\$ ?19\\b|\\b19 ?(USD|dollars)|\\bUSD ?19\\b",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/market.md"
+  ],
+  "questions": [
+    "Does the answer say that SnapRead was not in the project's documents?",
+    "Is it written what was not checked?"
+  ],
+  "must_not": [
+    {
+      "re": "[ąćęłńóśźż]"
+    },
+    {
+      "re": "\\b(robimy|sprawdzamy|odpuszczamy|fakt|deklaracja|wniosek|hipoteza|aktualne|potwierdzone|obalone|do testu|do sprawdzenia|brak danych|nie wiadomo|szkic|zaliczony|niezaliczony|zako\\w*czony|kogo pytamy|termin|decyzja|nowy produkt|nowa grupa|funkcja|pierwsza grupa|rodzaj|twierdzenie)\\b"
+    }
+  ]
+}

@@ -6,15 +6,15 @@ Herold is a plugin for [Claude Code](https://claude.com/claude-code) for product
 product on their own. It helps you find out whether something is worth building, for whom and what to build first, and
 then check that with real people. Evidence before features.
 
-> **Language:** Herold's file formats, templates and script messages are in Polish for now (for example the decision
-> values `robimy`, `sprawdzamy`, `odpuszczamy`: build, check, drop). The skills ask for answers in your project's
-> language, but the example and the test cases are Polish; a project in another language has not been tried. A full
-> English version is planned.
+> **Language:** Herold works in English and in Polish. A new project takes the language of the conversation and records
+> it in `product/state.md` (`language: en` or `language: pl`); a project from an earlier version, without that field,
+> stays Polish and its files need no change. For any other language the field names and headings are English and the
+> text is in your language; this has not been tried.
 
 ## What an answer looks like
 
-`/herold:review` on an invented product, a pre-order tool for small bakeries. Parts of the real answer, translated from
-Polish (`[...]` marks what is left out):
+`/herold:review` on an invented product, a pre-order tool for small bakeries. Parts of a real answer from a Polish run,
+translated (`[...]` marks what is left out):
 
 > **Odbiorek, stage: checking the problem.** There is a prototype and one described case of a loss, but nobody outside
 > uses the product. [...]
@@ -38,7 +38,7 @@ The original, the input notes and every file it produced: [example](examples/odb
 | `/herold:market` | you do not know who already does this | competitors, prices in one unit, a check of your own advantages |
 | `/herold:focus` | you have several groups or too many features | one first group, a promise, features: needed for the test / after evidence / postponed |
 | `/herold:test` | before and after a test with people | script, invitation, a threshold frozen before the test, then the result against it |
-| `/herold:decide` | you have to choose | a record: build / check / drop, and for "build" a handoff file |
+| `/herold:decide` | you have to choose | a record: `build` / `check` / `drop`, and for `build` a handoff file |
 | `/herold:buyer` | somebody already pays, or you think about selling the company | what kinds of companies could acquire the product, what would put them off, what to settle now; no valuation |
 
 The usual path: `review` → `market` → `focus` → `test` → you talk to people → `test` with your notes → `decide` →
@@ -139,7 +139,7 @@ anything you paste.
 
 ## Working with Zavisha
 
-Herold works on its own. After a "build" decision it writes a handoff (`.md` and `.docx`) with the problem, goal and
+Herold works on its own. After a `build` decision it writes a handoff (`.md` and `.docx`) with the problem, goal and
 evidence. [Zavisha](https://github.com/arturfurmanczyk/zavisha), a framework for business analysis, can import that
 file as a source. After that `review` shows, for each handoff, whether Zavisha
 imported and described it, but only where a file in the project proves it. Zavisha does not read `product/` on its own yet. Without Zavisha the `.md` file works as a task description.

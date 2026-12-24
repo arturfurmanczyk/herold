@@ -13,6 +13,9 @@ claude plugin validate plugins/herold
 If `uv run` cannot find a suitable Python, install Python 3.11 or newer. On Windows, set `PYTHONUTF8=1` if Polish
 characters come out wrong.
 
+A change to a template or to a word the files use goes to both languages (`templates/en/`, `templates/pl/`,
+`scripts/vocabulary.py`).
+
 If you change a skill, a rule or a template, also run the cases with a real model. It calls `claude` under your own
 subscription, so start with the one case you touched:
 

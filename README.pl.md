@@ -6,9 +6,10 @@ Herold to wtyczka do [Claude Code](https://claude.com/claude-code) dla product m
 produkt. Pomaga ustalić, czy warto coś budować, dla kogo i co najpierw, a potem sprawdzić to na ludziach. Najpierw
 dowody, potem funkcje.
 
-> **Język:** formaty plików, szablony i komunikaty skryptu są na razie po polsku (na przykład decyzje `robimy`,
-> `sprawdzamy`, `odpuszczamy`). Skille każą odpowiadać w języku projektu, ale przykład i przypadki testowe są polskie;
-> projektu w innym języku nie próbowano. Pełna wersja angielska jest planowana.
+> **Język:** Herold działa po polsku i po angielsku. Nowy projekt przejmuje język rozmowy i zapisuje go w
+> `product/state.md` (`language: pl` albo `language: en`); projekt z wcześniejszej wersji, bez tego pola, zostaje
+> polski i nie trzeba nic zmieniać w jego plikach. Dla innego języka nazwy pól i nagłówki są angielskie, a treść w Twoim
+> języku; tego nie próbowano.
 
 ## Jak wygląda odpowiedź
 
