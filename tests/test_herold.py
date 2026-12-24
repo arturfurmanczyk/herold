@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import re
+import string
 import subprocess
 import sys
 from datetime import date
@@ -9,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import herold
+import vocabulary
 
 TEMPLATES = Path(herold.__file__).resolve().parent.parent / "templates" / "pl"
 TODAY = "2026-12-23"
@@ -143,7 +146,7 @@ def test_fingerprint_ignores_line_ends_bom_and_trailing_spaces():
 
 @pytest.mark.parametrize("kind", ["state", "claims", "market", "focus", "buyer", "decisions"])
 def test_new_equals_template_except_date(tmp_path, kind):
-    assert herold.main(["new", kind, "--root", str(tmp_path)]) == 0
+    assert herold.main(["new", kind, "--language", "pl", "--root", str(tmp_path)]) == 0
     made = (tmp_path / "product" / f"{kind}.md").read_text(encoding="utf-8")
     template = (TEMPLATES / f"{kind}.md").read_text(encoding="utf-8")
     assert made == template.replace("updated: \n", f"updated: {date.today().isoformat()}\n")
@@ -160,7 +163,7 @@ def test_new_twice_exits_1_and_keeps_file(tmp_path):
 @pytest.mark.parametrize("kind,folder,prefix", [("test", "tests", "TST"), ("handoff", "handoff", "HND")])
 def test_new_named_files_get_date_and_next_id(tmp_path, kind, folder, prefix):
     for name in ("a", "b"):
-        assert herold.main(["new", kind, "--name", name, "--root", str(tmp_path)]) == 0
+        assert herold.main(["new", kind, "--name", name, "--language", "pl", "--root", str(tmp_path)]) == 0
     today = date.today().isoformat()
     template = (TEMPLATES / f"{kind}.md").read_text(encoding="utf-8")
     for name, number in (("a", "001"), ("b", "002")):
@@ -212,6 +215,7 @@ def freeze(root, path):
 
 
 def test_freeze_writes_status_date_and_fingerprint(tmp_path):
+    write(tmp_path, "state.md", state())  # a Polish project from before the field `language`
     path = write(tmp_path, "tests/2026-12-01-a.md", make_test())
     assert freeze(tmp_path, path) == 0
     meta, _ = herold.parse_frontmatter(path.read_text(encoding="utf-8"))
@@ -538,6 +542,7 @@ def test_inventory_names_skipped_folders(tmp_path, capsys):
 
 
 def test_inventory_skips_nested_checkouts(tmp_path, capsys):
+    write(tmp_path, "state.md", state())  # a Polish project from before the field `language`
     touch(tmp_path, ".git", "gitdir: elsewhere")
     touch(tmp_path, ".giermek/work/run-1/.git", "gitdir: elsewhere")
     touch(tmp_path, ".giermek/work/run-1/docs/a.md")
@@ -549,6 +554,7 @@ def test_inventory_skips_nested_checkouts(tmp_path, capsys):
 
 
 def test_inventory_skips_installed_libraries_but_not_a_folder_about_vendors(tmp_path, capsys):
+    write(tmp_path, "state.md", state())  # a Polish project from before the field `language`
     touch(tmp_path, "server/vendor/autoload.php")
     touch(tmp_path, "server/vendor/lib/README.md")
     touch(tmp_path, "docs/vendor/umowy.md")
@@ -674,6 +680,7 @@ def only(root, capsys):
 
 @pytest.mark.parametrize("make", [False, True])
 def test_progress_without_handoffs_says_so(tmp_path, capsys, make):
+    write(tmp_path, "state.md", state())  # a Polish project from before the field `language`
     if make:
         write(tmp_path, "claims.md", claims(claim()))
     out, rows = progress(tmp_path, capsys)
@@ -945,3 +952,453 @@ def test_progress_a_tested_build_has_no_such_note(tmp_path, capsys):
 def test_progress_outcome_brak_danych_is_no_outcome(tmp_path, capsys):
     handed(tmp_path, outcome="brak danych")
     assert only(tmp_path, capsys)["outcome"] == "-"
+
+# A7 the Polish output is that of 0.3.0, word for word. The project's state.md has no `language` field.
+
+def polish_project(root):
+    write(root, "state.md", state(reviewed="2026-12-10", stage="koniec"))
+    write(root, "claims.md", claims(
+        claim("CLM-001", kind="pewnik", state="chyba"),
+        claim("CLM-002", level="3"),
+        claim("CLM-003", "deklaracja", source=""),
+        claim("CLM-004", "wniosek", "przemyślenia", "-", "-"),
+        claim("CLM-005", checked="-"),
+        claim("CLM-006", valid="2026-12-01"),
+        claim("CLM-007", checked="2026-12-01", valid="przegląd"),
+        claim("CLM-008", state="obalone"),
+        claim("CLM-009", "wniosek", "CLM-006, CLM-008", "-", "-"),
+        hypothesis("CLM-010", level="7"),
+        "| CLM-011 | za mało |",
+        claim("ABC"),
+        claim("CLM-002"),
+    ))
+    write(root, "decisions.md", decisions(
+        "| DEC-001 | wczoraj | może | Rzecz | nowość | CLM-099 | - | brak danych |",
+        decision("DEC-002", evidence="CLM-010"),
+        decision("DEC-003", novelty="nowy produkt", evidence="CLM-010", reason="brak danych"),
+    ))
+    write(root, "market.md", "# Rynek\nCLM-050\n")
+    write(root, "tests/a.md", make_test(status="gotowy", result="super", frozen="dawno"))
+    write(root, "tests/b.md", make_test("TST-002", status="zakończony"))
+    write(root, "tests/c.md", frozen_test(tid="TST-003", part=frozen_part(due="2026-12-01")))
+    write(root, "tests/d.md", make_test("TST-x", status="zamrożony"))
+    write(root, "handoff/a.md", handoff(measure="brak danych", check_on="2026-12-01"))
+    write(root, "handoff/b.md", handoff("HND-002", check_on="kiedyś", outcome="dobrze"))
+
+
+def printed(root, capsys, *argv):
+    capsys.readouterr()
+    code = herold.main([*argv, "--root", str(root)])
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def test_polish_check_without_language_is_unchanged(tmp_path, capsys):
+    polish_project(tmp_path)
+    _, rows = run_check(tmp_path, capsys)
+    assert ["|".join(row) for row in rows] == POLISH_CHECK
+
+
+def freeze_answer(root, capsys, **kw):
+    write(root, "tests/a.md", make_test(**kw))
+    return printed(root, capsys, "freeze", "product/tests/a.md")
+
+
+@pytest.mark.parametrize("kw,message", [
+    ({"status": "zamrożony"}, "Test jest już zamrożony. Zmieniony próg to nowy test z polem previous."),
+    ({"tid": "X"}, "To nie jest plik testu (format: 1, id: TST-NNN)."),
+    ({"part": frozen_part("", "", "brak danych", "")}, "Puste pola: Hipoteza, Kogo pytamy, Próg, Termin."),
+    ({"part": frozen_part(hyp="zapłacą")}, "Hipoteza musi wskazywać twierdzenie CLM-NNN."),
+    ({"part": frozen_part(due="jutro")}, "Termin musi być datą RRRR-MM-DD."),
+])
+def test_polish_freeze_answers_are_unchanged(tmp_path, capsys, kw, message):
+    write(tmp_path, "state.md", state())
+    assert freeze_answer(tmp_path, capsys, **kw) == (1, "", message + "\n")
+
+
+def test_polish_freeze_success_and_frozen_fingerprint_are_unchanged(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    assert freeze_answer(tmp_path, capsys) == (0, "Zamrożony TST-001: próg i termin zapisane.\n", "")
+    meta, _ = herold.parse_frontmatter((tmp_path / "product" / "tests" / "a.md").read_text(encoding="utf-8"))
+    assert meta["status"] == "zamrożony"
+    assert meta["fingerprint"] == FINGERPRINT
+
+
+def test_polish_frozen_test_from_before_still_passes_check(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    write(tmp_path, "claims.md", claims(hypothesis()))
+    write(tmp_path, "tests/a.md", make_test(status="zamrożony", frozen="2026-12-01", print_=FINGERPRINT))
+    assert run_check(tmp_path, capsys)[1][0][1] == "ok"
+
+
+def test_polish_usage_and_refusals_are_unchanged(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    assert printed(tmp_path, capsys, "new", "test") == (
+        2, "", "Podaj --name złożone z małych liter a-z, cyfr i myślników.\n")
+    assert printed(tmp_path, capsys, "new", "claims", "--name", "a") == (2, "", "--name nie dotyczy pliku claims.\n")
+    assert printed(tmp_path, capsys, "check", "--today", "x") == (2, "", "--today musi być datą RRRR-MM-DD.\n")
+    assert printed(tmp_path, capsys, "freeze", "nie-ma.md") == (2, "", "Nie ma pliku nie-ma.md.\n")
+    assert printed(tmp_path, capsys, "new", "state") == (
+        1, "", f"Plik {tmp_path / 'product' / 'state.md'} już istnieje, nie nadpisuję.\n")
+
+
+def test_polish_inventory_and_empty_progress_are_unchanged(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    out = printed(tmp_path, capsys, "inventory")[1]
+    assert "| folder | dokumenty | najnowsza zmiana |" in out
+    assert "| pominięty folder | powód |" in out and "| product | pomijany z zasady |" in out
+    assert printed(tmp_path, capsys, "progress")[1].startswith("Brak przekazań w product/handoff/.\n")
+
+
+def test_polish_progress_without_language_is_unchanged(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    handed(tmp_path, check_on="2026-12-01", outcome="dobrze")
+    handed(tmp_path, name="b", docx=None, hid="HND-002", check_on="brak danych")
+    described(tmp_path)
+    run_record(tmp_path)
+    run_record(tmp_path, run="r2", status="failed", criteria=["PROB-001", "HND-002"])
+    artifact(tmp_path, "analysis/requirements.md", [REQS, "| REQ-001 | a | must | | PROB-001 | test | S-001 |"])
+    touch(tmp_path, "knowledge/x.md")
+    (tmp_path / "knowledge" / "x.md").write_bytes("żółć".encode("cp1250"))
+    out, _ = progress(tmp_path, capsys)
+    assert out.splitlines()[:-2] == POLISH_PROGRESS
+
+
+POLISH_CHECK = ['herold.format|error|Brak `format: 1` w nagłówku pliku.|product/market.md',
+ 'herold.format|error|Wiersz ma 2 komórek zamiast 8.|product/claims.md:20',
+ 'herold.value|error|ID „ABC” nie ma postaci CLM-NNN.|product/claims.md:21',
+ 'herold.id|error|CLM-002 występuje drugi raz (także product/claims.md:11).|product/claims.md:22',
+ 'herold.value|error|id „TST-x” nie ma postaci TST-NNN.|product/tests/d.md',
+ 'herold.id|error|Wskazany CLM-099 nie istnieje.|product/decisions.md',
+ 'herold.id|error|Wskazany CLM-050 nie istnieje.|product/market.md',
+ 'herold.value|error|stage: „koniec”; dozwolone: pomysł, sprawdzanie problemu, sprawdzanie rozwiązania, pierwsi '
+ 'płacący, wzrost.|product/state.md',
+ 'herold.value|error|Rodzaj: „pewnik”; dozwolone: fakt, deklaracja, wniosek, hipoteza.|product/claims.md:10',
+ 'herold.value|error|Stan: „chyba”; dozwolone: aktualne, do sprawdzenia, do testu, potwierdzone, '
+ 'obalone.|product/claims.md:10',
+ 'herold.value|error|Dowód (0-4) wpisuje się tylko przy hipotezie.|product/claims.md:11',
+ 'herold.claim-source|error|CLM-003: deklaracja bez źródła.|product/claims.md:12',
+ 'herold.claim-source|error|CLM-004: wniosek musi wskazywać twierdzenia CLM-NNN.|product/claims.md:13',
+ 'herold.claim-date|error|CLM-005: brak poprawnej daty Sprawdzono lub Ważne do.|product/claims.md:14',
+ 'herold.claim-expired|warning|CLM-006: ważne do 2026-12-01.|product/claims.md:15',
+ 'herold.claim-expired|warning|CLM-007: nie sprawdzono przy ostatnim przeglądzie.|product/claims.md:16',
+ 'herold.value|error|Dowód: „7”; dozwolone: 0, 1, 2, 3, 4.|product/claims.md:19',
+ 'herold.inference-stale|warning|CLM-009: wniosek opiera się na CLM-006, który stracił '
+ 'ważność.|product/claims.md:18',
+ 'herold.inference-stale|warning|CLM-009: wniosek opiera się na CLM-008, który ma stan '
+ '„obalone”.|product/claims.md:18',
+ 'herold.value|error|Decyzja: „może”; dozwolone: robimy, sprawdzamy, odpuszczamy.|product/decisions.md:8',
+ 'herold.value|error|Nowość: „nowość”; dozwolone: nowy produkt, nowa grupa, funkcja.|product/decisions.md:8',
+ 'herold.value|error|Data nie ma postaci RRRR-MM-DD.|product/decisions.md:8',
+ 'herold.decision-owner|error|DEC-001: nie wpisano, kto zdecydował.|product/decisions.md:8',
+ 'herold.decision-evidence|error|DEC-002: „robimy” wymaga nieobalonej hipotezy z dowodem co najmniej 2 albo '
+ 'powodu w „Mimo braku dowodu, bo”.|product/decisions.md:9',
+ 'herold.decision-evidence|error|DEC-003: „robimy” wymaga nieobalonej hipotezy z dowodem co najmniej 3 albo '
+ 'powodu w „Mimo braku dowodu, bo”.|product/decisions.md:10',
+ 'herold.outcome-unmeasurable|warning|Nie da się potem ocenić skutku, brakuje: measure.|product/handoff/a.md',
+ 'herold.outcome-due|warning|Skutek miał być sprawdzony 2026-12-01, a outcome jest pusty.|product/handoff/a.md',
+ 'herold.outcome-verdict|warning|outcome ma zaczynać się od: osiągnięty, nieosiągnięty, '
+ 'nierozstrzygnięty.|product/handoff/b.md',
+ 'herold.value|error|check_on nie jest datą RRRR-MM-DD.|product/handoff/b.md',
+ 'herold.value|error|status: „gotowy”; dozwolone: szkic, zamrożony, zakończony.|product/tests/a.md',
+ 'herold.value|error|result: „super”; dozwolone: zaliczony, niezaliczony, nierozstrzygnięty.|product/tests/a.md',
+ 'herold.value|error|frozen nie jest datą RRRR-MM-DD.|product/tests/a.md',
+ 'herold.test-result|error|Zakończony test musi mieć result i być wcześniej zamrożony.|product/tests/b.md',
+ 'herold.test-overdue|warning|Termin testu minął 2026-12-01.|product/tests/c.md',
+ 'herold.threshold-changed|error|Hipoteza, próg lub termin różnią się od zamrożonych. Zmiana to nowy test z '
+ 'polem previous.|product/tests/d.md']
+POLISH_PROGRESS = ['| HND | plik | decyzja | zaimportowane | opisane | zbudowane | check_on | outcome |',
+ '|---|---|---|---|---|---|---|---|',
+ '| HND-001 | product/handoff/2026-11-23-kalendarz.md | DEC-001 (robimy) | tak: S-001 (sources/manifest.yml) | '
+ 'PROB-001 (szkic), REQ-001 (szkic) | tak: REQ-001 (przebieg 20261201-101500, na gałęzi; scalenie: nie wiadomo); '
+ 'nieukończone: PROB-001 (przebieg r2, stan failed) | 2026-12-01 (minął) | wpisany bez werdyktu |',
+ '| HND-002 | product/handoff/b.md | DEC-001 (robimy) | nie wiadomo (brak pliku .docx do porównania) | nie '
+ 'wiadomo (brak potwierdzonego importu) | nieukończone: HND-002 (przebieg r2, stan failed) | brak danych | - |',
+ '',
+ 'Nie odczytano: knowledge/x.md.']
+FINGERPRINT = "a8c09eadebf0efc1d70eaeea3548a7f4f84c3b3a03ceb7c4b00ad77e2380e42d"
+
+
+# A8 the language of a project
+
+ENGLISH_TEMPLATES = TEMPLATES.parent / "en"
+
+
+def template_text(language, kind):
+    return (TEMPLATES.parent / language / f"{kind}.md").read_text(encoding="utf-8")
+
+
+def with_language(language):
+    return f"---\nformat: 1\nlanguage: {language}\n---\n"
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_language_of_state_md_wins_over_headings(tmp_path, language):
+    write(tmp_path, "state.md", with_language(language) + "# Stan produktu\n")
+    write(tmp_path, "claims.md", "# Register of claims\n")
+    assert herold.project_language(tmp_path) == language
+
+
+@pytest.mark.parametrize("head", ["---\nformat: 1\n---\n", "---\nformat: 1\nlanguage: \n---\n",
+                                  "---\nformat: 1\nlanguage: de\n---\n", "no frontmatter\n"])
+def test_state_md_without_a_known_language_is_polish(tmp_path, head):
+    write(tmp_path, "state.md", head + "# Product state\n")
+    assert herold.project_language(tmp_path) == "pl"
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+@pytest.mark.parametrize("kind", ["claims", "market", "focus", "buyer", "decisions", "handoff", "test"])
+def test_language_without_state_md_comes_from_the_heading(tmp_path, language, kind):
+    folder = {"test": "tests/a.md", "handoff": "handoff/a.md"}.get(kind, f"{kind}.md")
+    write(tmp_path, folder, "\ufeff" + template_text(language, kind).replace("\n", "\r\n"))
+    assert herold.project_language(tmp_path) == language
+
+
+def test_language_of_a_project_without_herold_files_is_english(tmp_path):
+    assert herold.project_language(tmp_path) == "en"
+    write(tmp_path, "private/claims.md", "# Rejestr twierdzeń\n")
+    write(tmp_path, "trial/README.md", "# Rynek\n")
+    write(tmp_path, "notes.md", "# Rynek\n")
+    write(tmp_path, "claims.md", "# Something else\n<!--\n# Rejestr twierdzeń\n-->\n")
+    assert herold.project_language(tmp_path) == "en"
+
+
+def test_check_reports_an_unknown_language(tmp_path, capsys):
+    write(tmp_path, "state.md", with_language("de"))
+    code, rows = run_check(tmp_path, capsys)
+    assert code == 1 and [r[:3] for r in rows] == [["herold.value", "error", "language: „de”; dozwolone: en, pl."]]
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+@pytest.mark.parametrize("kind", ["state", "claims", "market", "focus", "buyer", "decisions", "test", "handoff"])
+def test_new_takes_the_asked_language(tmp_path, language, kind):
+    named = ["--name", "a"] if kind in ("test", "handoff") else []
+    assert herold.main(["new", kind, *named, "--language", language, "--root", str(tmp_path)]) == 0
+    made = next(p for p in (tmp_path / "product").rglob("*.md")).read_text(encoding="utf-8")
+    template = template_text(language, kind)
+    expected = template.replace("updated: \n", f"updated: {date.today().isoformat()}\n")
+    assert made == expected.replace("TST-NNN", "TST-001", 1).replace("HND-NNN", "HND-001", 1)
+
+
+@pytest.mark.parametrize("have,asked", [("en", "pl"), ("pl", "en")])
+def test_new_refuses_another_language_than_the_project_has(tmp_path, capsys, have, asked):
+    herold.main(["new", "state", "--language", have, "--root", str(tmp_path)])
+    code, out, err = printed(tmp_path, capsys, "new", "claims", "--language", asked)
+    assert code == 1 and out == "" and have in err and asked in err
+    assert not (tmp_path / "product" / "claims.md").exists()
+    assert err.startswith("The project" if have == "en" else "Język projektu")
+
+
+def test_new_refuses_another_language_than_the_old_project_without_the_field(tmp_path, capsys):
+    write(tmp_path, "state.md", state())
+    assert printed(tmp_path, capsys, "new", "claims", "--language", "en")[0] == 1
+    assert printed(tmp_path, capsys, "new", "claims", "--language", "pl")[0] == 0
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_new_follows_the_language_of_the_project(tmp_path, language):
+    herold.main(["new", "state", "--language", language, "--root", str(tmp_path)])
+    herold.main(["new", "claims", "--root", str(tmp_path)])
+    assert (tmp_path / "product" / "claims.md").read_text(encoding="utf-8") == template_text(language, "claims")
+
+
+def test_new_language_must_be_en_or_pl(tmp_path):
+    assert herold.main(["new", "claims", "--language", "de", "--root", str(tmp_path)]) == 2
+    assert not (tmp_path / "product").exists()
+
+
+# A9 one table of messages, both languages
+
+def placeholders(text):
+    return sorted(f"{name}:{spec}" for _, name, spec, _ in string.Formatter().parse(text) if name is not None)
+
+
+def test_every_message_has_both_texts_with_the_same_placeholders():
+    assert herold.MESSAGES
+    for key, pair in herold.MESSAGES.items():
+        assert len(pair) == 2 and all(pair), key
+        assert placeholders(pair[0]) == placeholders(pair[1]), key
+
+
+def test_every_message_is_used_and_every_used_message_exists():
+    source = Path(herold.__file__).read_text(encoding="utf-8")
+    source = source[source.index("\n# ---------------------------------------------------------------- parsing"):]
+    for key in herold.MESSAGES:
+        assert f'"{key}"' in source, key
+
+
+def test_errors_before_the_language_is_known_are_english(tmp_path, capsys):
+    code, _, err = printed(tmp_path / "missing", capsys, "check")
+    assert code == 2 and err.startswith("There is no folder ")
+
+
+# A10 English projects. The Polish fixtures above, translated word by word.
+
+HEADERS = {
+    "| ID | Twierdzenie | Rodzaj | Źródło | Sprawdzono | Ważne do | Dowód | Stan |":
+        "| ID | Claim | Kind | Source | Checked | Valid until | Evidence | State |",
+    "| ID | Data | Decyzja | Czego dotyczy | Nowość | Dowody | Mimo braku dowodu, bo | Kto zdecydował |":
+        "| ID | Date | Decision | About | Novelty | Evidence | Despite missing evidence, because | Decided by |",
+    "# Rejestr": "# Register of claims",
+    "# Przekazanie": "# Handoff",
+}
+WORDS = dict((polish, english) for pairs in vocabulary.VALUES.values() for english, polish in pairs)
+WORD = re.compile(r"\b(" + "|".join(sorted(map(re.escape, WORDS), key=len, reverse=True)) + r")\b")
+
+
+def english(text):
+    part = herold.FROZEN.search(text)
+    for polish, translated in HEADERS.items():
+        text = text.replace(polish, translated)
+    text = WORD.sub(lambda m: WORDS[m.group()], text)
+    if part:  # a fingerprint that matched still matches; one that did not still does not
+        text = text.replace(herold.fingerprint(part.group(1)),
+                            herold.fingerprint(herold.FROZEN.search(text).group(1)))
+    return text
+
+
+def write_english(root, files):
+    for name, text in files.items():
+        if name == "state.md":
+            text = english(text).replace("format: 1\n", "format: 1\nlanguage: en\n")
+        write(root, name, english(text))
+    if "state.md" not in files:
+        write(root, "state.md", with_language("en"))
+
+
+def no_polish(text):
+    text = re.sub(r"“[^”]*”", "", text)  # quoted data of the file
+    assert not re.search("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]", text), text
+    assert not any(re.search(rf"\b{re.escape(p)}\b", text) for p, e in WORDS.items() if p != e), text
+
+
+@pytest.mark.parametrize("check,status,bad,good", CASES, ids=ids(CASES))
+def test_check_reports_the_problem_in_an_english_project(tmp_path, capsys, check, status, bad, good):
+    write_english(tmp_path, bad)
+    code, rows = run_check(tmp_path, capsys)
+    if check == "herold.inference-stale":
+        rows = [r for r in rows if r[0] != "herold.claim-expired"]
+    assert [(r[0], r[1]) for r in rows] == [(check, status)], rows
+    no_polish(rows[0][2])
+    assert code == (1 if status == "error" else 0)
+
+
+@pytest.mark.parametrize("check,status,bad,good", CASES, ids=ids(CASES))
+def test_check_passes_the_twin_in_an_english_project(tmp_path, capsys, check, status, bad, good):
+    write_english(tmp_path, good)
+    code, rows = run_check(tmp_path, capsys)
+    assert [r[1] for r in rows] == ["ok"] and code == 0, rows
+
+
+def test_check_lists_english_values_in_an_english_project(tmp_path, capsys):
+    write_english(tmp_path, {"claims.md": claims(claim(kind="pewnik"))})
+    _, rows = run_check(tmp_path, capsys)
+    assert rows[0][2] == "Kind: “pewnik”; allowed: fact, statement, inference, hypothesis."
+
+
+def test_check_every_message_of_a_broken_english_project(tmp_path, capsys):
+    polish_project(tmp_path)
+    for path in (tmp_path / "product").rglob("*.md"):
+        path.write_text(english(path.read_text(encoding="utf-8")), encoding="utf-8")
+    path = tmp_path / "product" / "state.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("format: 1\n", "format: 1\nlanguage: en\n"),
+                    encoding="utf-8")
+    _, rows = run_check(tmp_path, capsys)
+    assert len(rows) == len(POLISH_CHECK)
+    assert [r[:2] for r in rows] == [row.split("|")[:2] for row in POLISH_CHECK]
+    for row in rows:
+        no_polish(row[2].replace("Rzecz", ""))
+
+
+def test_check_without_any_file_is_english(tmp_path, capsys):
+    _, rows = run_check(tmp_path, capsys)
+    assert rows[0][2] == "There is no product/ folder. Start with /herold:review."
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_mixed_languages_in_one_project_do_not_crash(tmp_path, capsys, language):
+    write(tmp_path, "state.md", f"---\nformat: 1\nlanguage: {language}\nstage: idea\nreviewed: 2026-12-10\n---\n")
+    write(tmp_path, "claims.md", claims(
+        claim("CLM-001", kind="fact", state="aktualne", valid="review", checked="2026-12-11"),
+        claim("CLM-002", kind="hipoteza", level="3", state="confirmed", source="-", checked="-", valid="-")))
+    write(tmp_path, "decisions.md", decisions(
+        decision(what="build", novelty="nowy produkt", evidence="CLM-002", who="owner")))
+    part = "\nHipoteza: CLM-002\nWho we ask: a\nPróg: 1\nDeadline: 2027-01-31\n"
+    write(tmp_path, "tests/a.md", make_test(status="draft", part=part))
+    write(tmp_path, "handoff/a.md", handoff(outcome="met, 3, 2026-12-21, owner"))
+    assert freeze(tmp_path, "product/tests/a.md") == 0
+    code, rows = run_check(tmp_path, capsys)
+    assert code == 0 and [r[1] for r in rows] == ["ok"], rows
+    meta, _ = herold.parse_frontmatter((tmp_path / "product" / "tests" / "a.md").read_text(encoding="utf-8"))
+    assert meta["status"] == ("frozen" if language == "en" else "zamrożony")
+
+
+def english_part(hyp="CLM-001", who="analysts", threshold="3 of 8", due="2027-01-31"):
+    return f"\nHypothesis: {hyp}\nWho we ask: {who}\nThreshold: {threshold}\nDeadline: {due}\n"
+
+
+@pytest.mark.parametrize("part,message", [
+    (english_part("", "unknown", "no data", "brak danych"), "Empty fields: Hypothesis, Threshold, Deadline."),
+    (english_part(hyp="they will pay"), "Hypothesis must point to a claim CLM-NNN."),
+    (english_part(due="tomorrow"), "Deadline must be a date YYYY-MM-DD."),
+])
+def test_freeze_refusals_in_english(tmp_path, capsys, part, message):
+    write(tmp_path, "state.md", with_language("en"))
+    assert freeze_answer(tmp_path, capsys, status="draft", part=part) == (1, "", message + "\n")
+
+
+@pytest.mark.parametrize("word", ["no data", "brak danych"])
+def test_both_words_for_no_data_count_as_empty(tmp_path, capsys, word):
+    write_english(tmp_path, {"claims.md": claims(claim()),
+                             "decisions.md": decisions(decision(what="build", reason=word, who=word))})
+    _, rows = run_check(tmp_path, capsys)
+    assert [r[0] for r in rows] == ["herold.decision-owner", "herold.decision-evidence"]
+
+
+def test_freeze_in_an_english_project(tmp_path, capsys):
+    write(tmp_path, "state.md", with_language("en"))
+    assert freeze_answer(tmp_path, capsys, status="draft", part=english_part()) == (
+        0, "Frozen TST-001: the threshold and the deadline are saved.\n", "")
+    meta, _ = herold.parse_frontmatter((tmp_path / "product" / "tests" / "a.md").read_text(encoding="utf-8"))
+    assert meta["status"] == "frozen" and meta["fingerprint"] == herold.fingerprint(english_part())
+    assert printed(tmp_path, capsys, "freeze", "product/tests/a.md")[0] == 1
+
+
+def test_inventory_in_english(tmp_path, capsys):
+    touch(tmp_path, "product/a.md")
+    touch(tmp_path, "docs/a.md")
+    out = inventory(tmp_path, capsys)
+    assert "| folder | documents | newest change |" in out
+    assert "| skipped folder | reason |" in out and "| product | skipped by rule |" in out
+
+
+def test_progress_in_english(tmp_path, capsys):
+    write(tmp_path, "state.md", with_language("en"))
+    handed(tmp_path, check_on="2026-12-01", outcome="nieosiągnięty, 1, 2026-12-02, Jan")
+    handed(tmp_path, name="b", docx=None, hid="HND-002", check_on="brak danych", outcome="great")
+    described(tmp_path)
+    run_record(tmp_path)
+    run_record(tmp_path, run="r2", status="failed", criteria=["PROB-001", "HND-002"])
+    artifact(tmp_path, "analysis/requirements.md", [REQS, "| REQ-001 | a | must | | PROB-001 | test | S-001 |"])
+    out = printed(tmp_path, capsys, "progress", "--today", TODAY)[1]
+    assert out.splitlines()[:-2] == [
+        "| HND | file | decision | imported | described | built | check_on | outcome |",
+        "|---|---|---|---|---|---|---|---|",
+        f"| HND-001 | product/handoff/{NAME}.md | DEC-001 (build) | yes: S-001 (sources/manifest.yml) | "
+        "PROB-001 (draft), REQ-001 (draft) | yes: REQ-001 (run 20261201-101500, on a branch; merged: unknown); "
+        "unfinished: PROB-001 (run r2, status failed) | 2026-12-01 (past) | missed |",
+        "| HND-002 | product/handoff/b.md | DEC-001 (build) | unknown (no .docx file to compare) | "
+        "unknown (no confirmed import) | unfinished: HND-002 (run r2, status failed) | no data | "
+        "entered without a verdict |",
+    ]
+
+
+def test_progress_without_handoffs_in_english(tmp_path, capsys):
+    out, rows = printed(tmp_path, capsys, "progress")[1], None
+    assert out.startswith("No handoffs in product/handoff/.\n")
+
+
+@pytest.mark.parametrize("name", ["tests/raw/a.md", "tests/secrets/a.md", "handoff/private/a.md", "tests/old/a.md"])
+def test_language_is_read_only_from_files_where_herold_writes_them(tmp_path, name):
+    write(tmp_path, name, "# Rynek\n")
+    assert herold.project_language(tmp_path) == "en"

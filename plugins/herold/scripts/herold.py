@@ -19,8 +19,10 @@ from datetime import date, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "pl"
-MANIFEST = TEMPLATES.parent.parent / ".claude-plugin" / "plugin.json"
+from vocabulary import LANGUAGES, VALUES, canonical, shown
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+MANIFEST = TEMPLATES.parent / ".claude-plugin" / "plugin.json"
 SINGLE = ("state", "claims", "market", "focus", "buyer", "decisions")
 NAMED = {"test": ("tests", "TST"), "handoff": ("handoff", "HND")}
 
@@ -29,23 +31,15 @@ DECISIONS_MARKER = "<!-- herold:decisions -->"
 FROZEN = re.compile(r"<!-- herold:frozen:start -->(.*?)<!-- herold:frozen:end -->", re.DOTALL)
 CITED = re.compile(r"\b(?:CLM|TST|DEC|HND)-\d{3}\b")
 
-OUTCOMES = ("osiągnięty", "nieosiągnięty", "nierozstrzygnięty")
-KINDS = ("fakt", "deklaracja", "wniosek", "hipoteza")
 LEVELS = ("0", "1", "2", "3", "4")
-STATES = ("aktualne", "do sprawdzenia", "do testu", "potwierdzone", "obalone")
-DECISIONS = ("robimy", "sprawdzamy", "odpuszczamy")
-NOVELTIES = ("nowy produkt", "nowa grupa", "funkcja")
-STAGES = ("pomysł", "sprawdzanie problemu", "sprawdzanie rozwiązania", "pierwsi płacący", "wzrost")
-TEST_STATUSES = ("szkic", "zamrożony", "zakończony")
-RESULTS = ("zaliczony", "niezaliczony", "nierozstrzygnięty")
-REVIEW = "przegląd"
+EMPTY = ("", *VALUES["missing"][0])  # nothing written, or "no data" in either language
 
 # What `progress` reads of the programs that work after a handoff (Zavisha, Giermek).
 LINKABLE = ("PROB", "GOAL", "EP", "US", "AC", "REQ", "NFR")
 ARTIFACT_ID = re.compile(rf"(?:{'|'.join(LINKABLE)})-\d+")
 ANY_SOURCE = re.compile(r"(?<![\w-])(?:S|INT)-\d+")
 UPSTREAM = ("Problem", "Goal", "Stories", "Story", "Applies to")  # columns that name what a row follows from
-ARTIFACT_STATUSES = {"draft": "szkic", "approved": "zatwierdzone"}
+ARTIFACT_STATUSES = ("draft", "approved")
 RUN_STATUSES = ("new", "running", "done", "waiting", "failed", "paused")
 CLOSED = ("private", "raw", "secrets")
 
@@ -54,11 +48,163 @@ SKIPPED = (".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache_
            ".claude", ".agents")
 
 
-class Refused(Exception):
+# Every text the script prints or writes, once: (English, Polish). Values of the files come from `vocabulary`.
+MESSAGES: dict[str, tuple[str, str]] = {
+    # commands
+    "no-folder": ("There is no folder {root}.", "Nie ma folderu {root}."),
+    "no-file": ("There is no file {name}.", "Nie ma pliku {name}."),
+    "not-utf8": ("The file {name} is not saved in UTF-8.", "Plik {name} nie jest zapisany w UTF-8."),
+    "exists": ("The file {path} already exists, I do not overwrite it.", "Plik {path} już istnieje, nie nadpisuję."),
+    "no-numbers": ("No {prefix} numbers are left.", "Skończyły się numery {prefix}."),
+    "need-name": ("Give --name made of small letters a-z, digits and hyphens.",
+                  "Podaj --name złożone z małych liter a-z, cyfr i myślników."),
+    "no-name": ("--name does not apply to the file {kind}.", "--name nie dotyczy pliku {kind}."),
+    "other-language": ("The project's language is {have}, so --language {asked} is refused.",
+                       "Język projektu to {have}, więc --language {asked} nie przejdzie."),
+    "bad-today": ("--today must be a date YYYY-MM-DD.", "--today musi być datą RRRR-MM-DD."),
+    # freeze and handoff
+    "not-a-test": ("This is not a test file (format: 1, id: TST-NNN).",
+                   "To nie jest plik testu (format: 1, id: TST-NNN)."),
+    "already-frozen": ("The test is already frozen. A changed threshold is a new test with the field previous.",
+                       "Test jest już zamrożony. Zmieniony próg to nowy test z polem previous."),
+    "no-markers": ("There is no part between the markers herold:frozen:start and herold:frozen:end.",
+                   "Brak części między znacznikami herold:frozen:start i herold:frozen:end."),
+    "empty-fields": ("Empty fields: {fields}.", "Puste pola: {fields}."),
+    "hypothesis-claim": ("Hypothesis must point to a claim CLM-NNN.", "Hipoteza musi wskazywać twierdzenie CLM-NNN."),
+    "deadline-date": ("Deadline must be a date YYYY-MM-DD.", "Termin musi być datą RRRR-MM-DD."),
+    "frozen": ("Frozen {id}: the threshold and the deadline are saved.", "Zamrożony {id}: próg i termin zapisane."),
+    "not-a-handoff": ("This is not a handoff file (format: 1, id: HND-NNN).",
+                      "To nie jest plik przekazania (format: 1, id: HND-NNN)."),
+    "label-decision": ("Decision", "Decyzja"),
+    "label-measure": ("Measure", "Miernik"),
+    "label-check-date": ("Check date", "Data sprawdzenia"),
+    # check
+    "no-product": ("There is no product/ folder. Start with /herold:review.",
+                   "Brak folderu product/. Zacznij od /herold:review."),
+    "no-format": ("The file header has no `format: 1`.", "Brak `format: 1` w nagłówku pliku."),
+    "no-table": ("There is no table with the marker {marker}.", "Brak tabeli ze znacznikiem {marker}."),
+    "row-width": ("The row has {have} cells instead of {want}.", "Wiersz ma {have} komórek zamiast {want}."),
+    "row-id": ("ID “{id}” is not of the form {prefix}-NNN.", "ID „{id}” nie ma postaci {prefix}-NNN."),
+    "header-id": ("id “{id}” is not of the form {prefix}-NNN.", "id „{id}” nie ma postaci {prefix}-NNN."),
+    "twice": ("{id} appears a second time (also {other}).", "{id} występuje drugi raz (także {other})."),
+    "no-id": ("{id}, which is cited, does not exist.", "Wskazany {id} nie istnieje."),
+    "no-id-no-file": ("{id}, which is cited, does not exist: there is no file product/{home}.",
+                      "Wskazany {id} nie istnieje: brak pliku product/{home}."),
+    "quoted": ("“{value}”", "„{value}”"),
+    "nothing-written": ("empty", "puste"),
+    "not-allowed": ("{name}: {value}; allowed: {allowed}.", "{name}: {value}; dozwolone: {allowed}."),
+    "column-kind": ("Kind", "Rodzaj"),
+    "column-state": ("State", "Stan"),
+    "column-evidence": ("Evidence", "Dowód"),
+    "column-decision": ("Decision", "Decyzja"),
+    "column-novelty": ("Novelty", "Nowość"),
+    "not-a-date": ("{name} is not a date YYYY-MM-DD.", "{name} nie jest datą RRRR-MM-DD."),
+    "decision-date": ("Date is not of the form YYYY-MM-DD.", "Data nie ma postaci RRRR-MM-DD."),
+    "level-not-here": ("Evidence (0-4) is written only for a hypothesis.",
+                       "Dowód (0-4) wpisuje się tylko przy hipotezie."),
+    "no-source": ("{cid}: {kind} without a source.", "{cid}: {kind} bez źródła."),
+    "inference-source": ("{cid}: an inference must point to claims CLM-NNN.",
+                         "{cid}: wniosek musi wskazywać twierdzenia CLM-NNN."),
+    "claim-date": ("{cid}: no valid date in Checked or Valid until.",
+                   "{cid}: brak poprawnej daty Sprawdzono lub Ważne do."),
+    "claim-expired": ("{cid}: {since}.", "{cid}: {since}."),
+    "not-rechecked": ("not checked at the last review", "nie sprawdzono przy ostatnim przeglądzie"),
+    "valid-until": ("valid until {date}", "ważne do {date}"),
+    "reason-expired": ("has expired", "stracił ważność"),
+    "reason-state": ("has the state “{state}”", "ma stan „{state}”"),
+    "inference-stale": ("{cid}: the inference rests on {cited}, which {reason}.",
+                        "{cid}: wniosek opiera się na {cited}, który {reason}."),
+    "no-owner": ("{did}: who decided is not written.", "{did}: nie wpisano, kto zdecydował."),
+    "no-evidence": ("{did}: “build” needs a hypothesis that is not refuted, with evidence of at least {needed}, "
+                    "or a reason in “Despite missing evidence, because”.",
+                    "{did}: „robimy” wymaga nieobalonej hipotezy z dowodem co najmniej {needed} "
+                    "albo powodu w „Mimo braku dowodu, bo”."),
+    "unmeasurable": ("The outcome cannot be judged later, missing: {fields}.",
+                     "Nie da się potem ocenić skutku, brakuje: {fields}."),
+    "verdict": ("outcome should start with: {allowed}.", "outcome ma zaczynać się od: {allowed}."),
+    "outcome-due": ("The outcome was to be checked on {date} and outcome is empty.",
+                    "Skutek miał być sprawdzony {date}, a outcome jest pusty."),
+    "unfinished-test": ("A finished test needs a result and must have been frozen before.",
+                        "Zakończony test musi mieć result i być wcześniej zamrożony."),
+    "changed": ("Hypothesis, threshold or deadline differ from the frozen ones. A change is a new test "
+                "with the field previous.",
+                "Hipoteza, próg lub termin różnią się od zamrożonych. Zmiana to nowy test z polem previous."),
+    "test-overdue": ("The deadline of the test passed on {date}.", "Termin testu minął {date}."),
+    "nothing": ("Nothing to report.", "Nic do zgłoszenia."),
+    "not-yet": (" Not there yet: {files}.", " Jeszcze nie ma: {files}."),
+    # inventory
+    "head-folder": ("folder", "folder"),
+    "head-documents": ("documents", "dokumenty"),
+    "head-newest": ("newest change", "najnowsza zmiana"),
+    "head-skipped": ("skipped folder", "pominięty folder"),
+    "head-reason": ("reason", "powód"),
+    "skip-access": ("no access", "brak dostępu"),
+    "skip-rule": ("skipped by rule", "pomijany z zasady"),
+    "skip-vendor": ("third-party libraries", "cudze biblioteki"),
+    "skip-checkout": ("working copy or separate repository", "kopia robocza lub osobne repozytorium"),
+    "skip-link": ("link", "dowiązanie"),
+    # progress
+    "no-handoffs": ("No handoffs in product/handoff/.", "Brak przekazań w product/handoff/."),
+    "not-read": ("Not read: {files}.", "Nie odczytano: {files}."),
+    "head-file": ("file", "plik"),
+    "head-decision": ("decision", "decyzja"),
+    "head-imported": ("imported", "zaimportowane"),
+    "head-described": ("described", "opisane"),
+    "head-built": ("built", "zbudowane"),
+    "manifest-unread": ("unknown (sources/manifest.yml was not read)",
+                        "nie wiadomo (nie odczytano sources/manifest.yml)"),
+    "manifest-missing": ("unknown (no sources/manifest.yml)", "nie wiadomo (brak sources/manifest.yml)"),
+    "imported-yes": ("yes: {ids} (sources/manifest.yml)", "tak: {ids} (sources/manifest.yml)"),
+    "name-other-content": ("unknown ({ids} has the same name, other content)",
+                           "nie wiadomo ({ids} ma tę samą nazwę, inną treść)"),
+    "name-no-docx": ("unknown ({ids} has the same name, there is no .docx file to compare)",
+                     "nie wiadomo ({ids} ma tę samą nazwę, a pliku .docx do porównania brak)"),
+    "no-docx": ("unknown (no .docx file to compare)", "nie wiadomo (brak pliku .docx do porównania)"),
+    "manifest-partly": ("unknown (sources/manifest.yml was only partly read)",
+                        "nie wiadomo (sources/manifest.yml odczytany tylko częściowo)"),
+    "imported-no": ("no (not in sources/manifest.yml)", "nie (brak w sources/manifest.yml)"),
+    "status-draft": ("draft", "szkic"),
+    "status-approved": ("approved", "zatwierdzone"),
+    "status-unknown": ("unknown status", "status nieznany"),
+    "no-import": ("unknown (no confirmed import)", "nie wiadomo (brak potwierdzonego importu)"),
+    "knowledge-unread": ("unknown (not everything in knowledge/ could be read)",
+                         "nie wiadomo (nie wszystko w knowledge/ dało się odczytać)"),
+    "cited-elsewhere": ("unknown (knowledge/ mentions {ids}, but not in a row of a problem, goal or requirement)",
+                        "nie wiadomo (knowledge/ wymienia {ids}, ale nie w wierszu problemu, celu ani wymagania)"),
+    "described-no": ("no (nothing in knowledge/ cites {ids})", "nie (nic w knowledge/ nie cytuje {ids})"),
+    "run-unknown": ("unknown", "nieznany"),
+    "run-state": ("{name}, status {status}", "{name}, stan {status}"),
+    "built-yes": ("yes: {ids} (run {names}, on a branch; merged: unknown)",
+                  "tak: {ids} (przebieg {names}, na gałęzi; scalenie: nie wiadomo)"),
+    "built-unproven": ("no proof in tests: {ids}", "bez dowodu w testach: {ids}"),
+    "built-unfinished": ("unfinished: {ids} (run {names})", "nieukończone: {ids} (przebieg {names})"),
+    "built-unknown": ("unknown (no run record points to this handoff)",
+                      "nie wiadomo (żaden zapis przebiegu nie wskazuje tego przekazania)"),
+    "past": ("{date} (past)", "{date} (minął)"),
+    "no-verdict": ("entered without a verdict", "wpisany bez werdyktu"),
+}
+
+
+def say(key: str, language: str, **values: object) -> str:
+    return MESSAGES[key][LANGUAGES.index(language)].format(**values)
+
+
+class Problem(Exception):
+    """A message that is put into words once the language is known."""
+
+    def __init__(self, key: str, **values: object) -> None:
+        super().__init__(key)
+        self.key, self.values = key, values
+
+    def text(self, language: str) -> str:
+        return say(self.key, language, **self.values)
+
+
+class Refused(Problem):
     """The command cannot do what was asked (exit 1)."""
 
 
-class Usage(Exception):
+class Usage(Problem):
     """Wrong usage (exit 2)."""
 
 
@@ -145,7 +291,7 @@ def _frozen_lines(part: str) -> dict[str, str]:
     for line in _normalise(part).split("\n"):
         key, colon, value = line.partition(":")
         if colon:
-            found.setdefault(key.strip(), _value(value))
+            found.setdefault(canonical("frozen_line", key.strip()) or key.strip(), _value(value))
     return found
 
 
@@ -155,7 +301,7 @@ def _read(path: Path) -> str:
     try:
         return path.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
-        raise Refused(f"Plik {path.name} nie jest zapisany w UTF-8.") from None
+        raise Refused("not-utf8", name=path.name) from None
 
 
 def _create(path: Path, data: bytes) -> None:
@@ -164,14 +310,14 @@ def _create(path: Path, data: bytes) -> None:
         with open(path, "xb") as file:
             file.write(data)
     except FileExistsError:
-        raise Refused(f"Plik {path} już istnieje, nie nadpisuję.") from None
+        raise Refused("exists", path=path) from None
 
 
 def _existing(root: Path, name: str) -> Path:
     for path in (root / name, Path(name)):
         if path.is_file():
             return path
-    raise Usage(f"Nie ma pliku {name}.")
+    raise Usage("no-file", name=name)
 
 
 def _product_files(product: Path) -> list[Path]:
@@ -183,6 +329,56 @@ def _product_files(product: Path) -> list[Path]:
     )
 
 
+# ---------------------------------------------------------------- language
+
+def _headings(text: str) -> list[str]:
+    body = re.sub(r"<!--.*?-->", "", parse_frontmatter(text)[1], flags=re.DOTALL)
+    return [line.rstrip() for line in body.split("\n") if line.startswith("#")]
+
+
+def _own_headings() -> dict[str, set[str]]:
+    """Headings of the templates that belong to one language only."""
+    found = {
+        language: {line for path in (TEMPLATES / language).glob("*.md")
+                   for line in _headings(path.read_text(encoding="utf-8"))}
+        for language in LANGUAGES
+    }
+    return {language: found[language] - set().union(*(found[other] for other in LANGUAGES if other != language))
+            for language in LANGUAGES}
+
+
+def _any_text(path: Path) -> str:
+    try:
+        return path.read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def known_language(root: Path) -> str | None:
+    """The language the project already has, None when no Herold file tells."""
+    product = root / "product"
+    state = product / "state.md"
+    if state.is_file():  # a project from before the field `language` is Polish
+        value = parse_frontmatter(_any_text(state))[0].get("language", "")
+        return value if value in LANGUAGES else "pl"
+    own = _own_headings()
+    # Only where Herold itself writes: nothing deeper, so never a `raw/` or `secrets/` folder.
+    paths = [product / f"{kind}.md" for kind in SINGLE]
+    for folder, _ in NAMED.values():
+        paths += sorted((product / folder).glob("*.md"))
+    for path in paths:
+        if path.is_file() and _inside(root, path):
+            for line in _headings(_any_text(path)):
+                for language in LANGUAGES:
+                    if line in own[language]:
+                        return language
+    return None
+
+
+def project_language(root: Path) -> str:
+    return known_language(root) or "en"
+
+
 # ---------------------------------------------------------------- new
 
 def _next_id(product: Path, prefix: str) -> str:
@@ -190,23 +386,26 @@ def _next_id(product: Path, prefix: str) -> str:
     for path in _product_files(product):
         used += map(int, re.findall(rf"\b{prefix}-(\d{{3}})\b", path.read_bytes().decode("utf-8", "replace")))
     if max(used) >= 999:
-        raise Refused(f"Skończyły się numery {prefix}.")
+        raise Refused("no-numbers", prefix=prefix)
     return f"{prefix}-{max(used) + 1:03d}"
 
 
-def cmd_new(root: Path, kind: str, name: str | None) -> int:
+def cmd_new(root: Path, kind: str, name: str | None, asked: str | None) -> int:
+    have = known_language(root)
+    if asked and have and asked != have:
+        raise Refused("other-language", have=have, asked=asked)
     product = root / "product"
     today = date.today().isoformat()
-    template = _normalise(_read(TEMPLATES / f"{kind}.md"))
+    template = _normalise(_read(TEMPLATES / (have or asked or "en") / f"{kind}.md"))
     if kind in NAMED:
         if name is None or not re.fullmatch(r"[a-z0-9-]+", name):
-            raise Usage("Podaj --name złożone z małych liter a-z, cyfr i myślników.")
+            raise Usage("need-name")
         folder, prefix = NAMED[kind]
         path = product / folder / f"{today}-{name}.md"
         text = template.replace(f"{prefix}-NNN", _next_id(product, prefix), 1)
     else:
         if name is not None:
-            raise Usage(f"--name nie dotyczy pliku {kind}.")
+            raise Usage("no-name", kind=kind)
         path = product / f"{kind}.md"
         text = re.sub(r"(?m)^updated:[ \t]*$", f"updated: {today}", template, count=1)
     ignore = product / "private" / ".gitignore"
@@ -237,36 +436,42 @@ def _set_fields(text: str, fields: dict[str, str]) -> str:
 
 
 def cmd_freeze(root: Path, name: str) -> int:
+    language = project_language(root)
     path = _existing(root, name)
     text = _read(path)
     meta, body = parse_frontmatter(text)
     if meta.get("format") != "1" or not meta.get("id", "").startswith("TST-"):
-        raise Refused("To nie jest plik testu (format: 1, id: TST-NNN).")
-    if meta.get("status") != "szkic" or _value(meta.get("fingerprint")) or _value(meta.get("frozen")):
-        raise Refused("Test jest już zamrożony. Zmieniony próg to nowy test z polem previous.")
+        raise Refused("not-a-test")
+    if (canonical("test_status", meta.get("status", "")) != "draft" or _value(meta.get("fingerprint"))
+            or _value(meta.get("frozen"))):
+        raise Refused("already-frozen")
     part = FROZEN.search(body)
     if not part:
-        raise Refused("Brak części między znacznikami herold:frozen:start i herold:frozen:end.")
+        raise Refused("no-markers")
     lines = _frozen_lines(part.group(1))
-    missing = [key for key in ("Hipoteza", "Kogo pytamy", "Próg", "Termin")
-               if lines.get(key, "") in ("", "brak danych")]
+    missing = [shown("frozen_line", key, language) for key, _ in VALUES["frozen_line"] if lines.get(key, "") in EMPTY]
     if missing:
-        raise Refused("Puste pola: " + ", ".join(missing) + ".")
-    if not re.search(r"\bCLM-\d{3}\b", lines["Hipoteza"]):
-        raise Refused("Hipoteza musi wskazywać twierdzenie CLM-NNN.")
-    if _date(lines["Termin"]) is None:
-        raise Refused("Termin musi być datą RRRR-MM-DD.")
-    fields = {"status": "zamrożony", "frozen": date.today().isoformat(), "fingerprint": fingerprint(part.group(1))}
+        raise Refused("empty-fields", fields=", ".join(missing))
+    if not re.search(r"\bCLM-\d{3}\b", lines["Hypothesis"]):
+        raise Refused("hypothesis-claim")
+    if _date(lines["Deadline"]) is None:
+        raise Refused("deadline-date")
+    fields = {"status": shown("test_status", "frozen", language), "frozen": date.today().isoformat(),
+              "fingerprint": fingerprint(part.group(1))}
     path.write_bytes(_set_fields(text, fields).encode("utf-8"))
-    print(f"Zamrożony {meta['id']}: próg i termin zapisane.")
+    print(say("frozen", language, id=meta["id"]))
     return 0
 
 
 # ---------------------------------------------------------------- check
 
 class Report:
-    def __init__(self) -> None:
+    def __init__(self, language: str) -> None:
+        self.language = language
         self.rows: list[tuple[str, str, str, str]] = []
+
+    def say(self, key: str, **values: object) -> str:
+        return say(key, self.language, **values)
 
     def error(self, check: str, message: str, location: str) -> None:
         self.rows.append((check, "error", message, location))
@@ -274,25 +479,32 @@ class Report:
     def warning(self, check: str, message: str, location: str) -> None:
         self.rows.append((check, "warning", message, location))
 
-    def allowed(self, name: str, value: str, values: tuple[str, ...], location: str) -> None:
-        if value not in values:
-            shown = f"„{value}”" if value else "puste"
-            self.error("herold.value", f"{name}: {shown}; dozwolone: {', '.join(values)}.", location)
+    def one_of(self, name: str, value: str, values: list[str] | tuple[str, ...], location: str) -> None:
+        written = self.say("quoted", value=value) if value else self.say("nothing-written")
+        self.error("herold.value", self.say("not-allowed", name=name, value=written, allowed=", ".join(values)),
+                   location)
+
+    def words(self, field: str) -> list[str]:
+        return [shown(field, english, self.language) for english, _ in VALUES[field]]
+
+    def allowed(self, name: str, value: str, field: str, location: str) -> None:
+        if canonical(field, value) is None:
+            self.one_of(name, value, self.words(field), location)
 
 
 def _rows(report: Report, text: str, marker: str, width: int, prefix: str, where: str) -> list[tuple[str, list[str]]]:
     """Table rows of the right width; a wrong width or ID is reported."""
     table = _table(text, marker)
     if table is None:
-        report.error("herold.format", f"Brak tabeli ze znacznikiem {marker}.", where)
+        report.error("herold.format", report.say("no-table", marker=marker), where)
         return []
     good = []
     for number, cells in table:
         location = f"{where}:{number}"
         if len(cells) != width:
-            report.error("herold.format", f"Wiersz ma {len(cells)} komórek zamiast {width}.", location)
+            report.error("herold.format", report.say("row-width", have=len(cells), want=width), location)
         elif not re.fullmatch(rf"{prefix}-\d{{3}}", cells[0]):
-            report.error("herold.value", f"ID „{cells[0]}” nie ma postaci {prefix}-NNN.", location)
+            report.error("herold.value", report.say("row-id", id=cells[0], prefix=prefix), location)
         else:
             good.append((location, cells))
     return good
@@ -300,10 +512,10 @@ def _rows(report: Report, text: str, marker: str, width: int, prefix: str, where
 
 def run_checks(root: Path, today: date) -> list[tuple[str, str, str, str]]:
     product = root / "product"
+    language = project_language(root)
     if not product.is_dir():
-        return [("herold.format", "warning",
-                 "Brak folderu product/. Zacznij od /herold:review.", "product/")]
-    report = Report()
+        return [("herold.format", "warning", say("no-product", language), "product/")]
+    report = Report(language)
     files: dict[str, tuple[dict[str, str], str, str]] = {}  # path in product/ -> meta, body, whole text
     for path in _product_files(product):
         name = path.relative_to(product).as_posix()
@@ -311,18 +523,19 @@ def run_checks(root: Path, today: date) -> list[tuple[str, str, str, str]]:
         try:
             text = _read(path)
         except (Refused, OSError) as problem:
-            report.error("herold.format", str(problem), where)
+            text_of = problem.text(language) if isinstance(problem, Problem) else str(problem)
+            report.error("herold.format", text_of, where)
             continue
         meta, body = parse_frontmatter(text)
         if meta.get("format") != "1":
-            report.error("herold.format", "Brak `format: 1` w nagłówku pliku.", where)
+            report.error("herold.format", report.say("no-format"), where)
         files[name] = (meta, body, text)
 
     defined: dict[str, str] = {}  # ID -> where it was defined
 
     def define(identifier: str, location: str) -> None:
         if identifier in defined:
-            report.error("herold.id", f"{identifier} występuje drugi raz (także {defined[identifier]}).", location)
+            report.error("herold.id", report.say("twice", id=identifier, other=defined[identifier]), location)
         else:
             defined[identifier] = location
 
@@ -346,77 +559,81 @@ def run_checks(root: Path, today: date) -> list[tuple[str, str, str, str]]:
                 if re.fullmatch(rf"{prefix}-\d{{3}}", identifier):
                     define(identifier, f"product/{name}")
                 else:
-                    report.error("herold.value", f"id „{identifier}” nie ma postaci {prefix}-NNN.", f"product/{name}")
+                    report.error("herold.value", report.say("header-id", id=identifier, prefix=prefix), f"product/{name}")
 
     for name, (_, _, text) in files.items():
         for identifier in sorted(set(CITED.findall(text))):
             if identifier not in defined:
-                message = f"Wskazany {identifier} nie istnieje."
+                message = report.say("no-id", id=identifier)
                 home = {"CLM": "claims.md", "DEC": "decisions.md"}.get(identifier[:3])
                 if home and home not in files:
-                    message = f"Wskazany {identifier} nie istnieje: brak pliku product/{home}."
+                    message = report.say("no-id-no-file", id=identifier, home=home)
                 report.error("herold.id", message, f"product/{name}")
 
     state = files.get("state.md", ({},))[0]
     reviewed = _date(state.get("reviewed"))
     if "state.md" in files:
+        if _value(state.get("language")) and state["language"] not in LANGUAGES:
+            report.one_of("language", state["language"], LANGUAGES, "product/state.md")
         if _value(state.get("stage")):
-            report.allowed("stage", state["stage"], STAGES, "product/state.md")
+            report.allowed("stage", state["stage"], "stage", "product/state.md")
         if _value(state.get("reviewed")) and reviewed is None:
-            report.error("herold.value", "reviewed nie jest datą RRRR-MM-DD.", "product/state.md")
+            report.error("herold.value", report.say("not-a-date", name="reviewed"), "product/state.md")
 
     unsettled: dict[str, str] = {}  # CLM -> why an inference from it needs checking
     hypotheses: dict[str, int] = {}  # CLM of a hypothesis -> evidence level
     for location, (cid, _, kind, source, checked, valid, level, status) in claims:
         kind, source, valid, level, status = (_value(x) for x in (kind, source, valid, level, status))
-        report.allowed("Rodzaj", kind, KINDS, location)
-        report.allowed("Stan", status, STATES, location)
-        if kind == "hipoteza":
-            report.allowed("Dowód", level, LEVELS, location)
-            if level in LEVELS and status != "obalone":
+        report.allowed(report.say("column-kind"), kind, "kind", location)
+        report.allowed(report.say("column-state"), status, "state", location)
+        sort, holds = canonical("kind", kind), canonical("state", status)
+        if sort == "hypothesis":
+            if level not in LEVELS:
+                report.one_of(report.say("column-evidence"), level, LEVELS, location)
+            elif holds != "refuted":
                 hypotheses[cid] = int(level)
         elif level:
-            report.error("herold.value", "Dowód (0-4) wpisuje się tylko przy hipotezie.", location)
+            report.error("herold.value", report.say("level-not-here"), location)
 
-        if kind in ("fakt", "deklaracja", "wniosek") and not source:
-            report.error("herold.claim-source", f"{cid}: {kind} bez źródła.", location)
-        elif kind == "wniosek" and not re.search(r"\bCLM-\d{3}\b", source):
-            report.error("herold.claim-source", f"{cid}: wniosek musi wskazywać twierdzenia CLM-NNN.", location)
+        if sort in ("fact", "statement", "inference") and not source:
+            report.error("herold.claim-source",
+                         report.say("no-source", cid=cid, kind=shown("kind", sort, language)), location)
+        elif sort == "inference" and not re.search(r"\bCLM-\d{3}\b", source):
+            report.error("herold.claim-source", report.say("inference-source", cid=cid), location)
 
         seen, until = _date(checked), _date(valid)
-        if kind in ("fakt", "deklaracja") and (seen is None or (until is None and valid != REVIEW)):
-            report.error("herold.claim-date", f"{cid}: brak poprawnej daty Sprawdzono lub Ważne do.", location)
+        at_review = canonical("valid_until", valid) == "review"
+        if sort in ("fact", "statement") and (seen is None or (until is None and not at_review)):
+            report.error("herold.claim-date", report.say("claim-date", cid=cid), location)
         expired = until is not None and until < today
-        if valid == REVIEW:
+        if at_review:
             expired = seen is not None and reviewed is not None and seen < reviewed
         if expired:
-            since = "nie sprawdzono przy ostatnim przeglądzie" if valid == REVIEW else f"ważne do {until}"
-            report.warning("herold.claim-expired", f"{cid}: {since}.", location)
-            unsettled[cid] = "stracił ważność"
-        if status in ("obalone", "do sprawdzenia"):
-            unsettled[cid] = f"ma stan „{status}”"
+            since = report.say("not-rechecked") if at_review else report.say("valid-until", date=until)
+            report.warning("herold.claim-expired", report.say("claim-expired", cid=cid, since=since), location)
+            unsettled[cid] = report.say("reason-expired")
+        if holds in ("refuted", "to recheck"):
+            unsettled[cid] = report.say("reason-state", state=shown("state", holds, language))
 
     for location, cells in claims:
-        if _value(cells[2]) == "wniosek":
+        if canonical("kind", _value(cells[2])) == "inference":
             for cited in re.findall(r"\bCLM-\d{3}\b", cells[3]):
                 if cited in unsettled:
-                    report.warning("herold.inference-stale",
-                                   f"{cells[0]}: wniosek opiera się na {cited}, który {unsettled[cited]}.", location)
+                    message = report.say("inference-stale", cid=cells[0], cited=cited, reason=unsettled[cited])
+                    report.warning("herold.inference-stale", message, location)
 
     for location, (did, when, what, _, novelty, evidence, reason, who) in decisions:
         what, novelty = _value(what), _value(novelty)
-        report.allowed("Decyzja", what, DECISIONS, location)
-        report.allowed("Nowość", novelty, NOVELTIES, location)
+        report.allowed(report.say("column-decision"), what, "decision", location)
+        report.allowed(report.say("column-novelty"), novelty, "novelty", location)
         if _value(when) and _date(when) is None:
-            report.error("herold.value", "Data nie ma postaci RRRR-MM-DD.", location)
-        if _value(who) in ("", "brak danych"):
-            report.error("herold.decision-owner", f"{did}: nie wpisano, kto zdecydował.", location)
-        if what == "robimy" and _value(reason) in ("", "brak danych"):
-            needed = 2 if novelty == "funkcja" else 3
+            report.error("herold.value", report.say("decision-date"), location)
+        if _value(who) in EMPTY:
+            report.error("herold.decision-owner", report.say("no-owner", did=did), location)
+        if canonical("decision", what) == "build" and _value(reason) in EMPTY:
+            needed = 2 if canonical("novelty", novelty) == "feature" else 3
             if not any(hypotheses.get(cid, -1) >= needed for cid in re.findall(r"\bCLM-\d{3}\b", evidence)):
-                report.error("herold.decision-evidence",
-                             f"{did}: „robimy” wymaga nieobalonej hipotezy z dowodem co najmniej {needed} "
-                             "albo powodu w „Mimo braku dowodu, bo”.", location)
+                report.error("herold.decision-evidence", report.say("no-evidence", did=did, needed=needed), location)
 
     for name, (meta, body, _) in files.items():
         where = f"product/{name}"
@@ -424,22 +641,22 @@ def run_checks(root: Path, today: date) -> list[tuple[str, str, str, str]]:
             _check_test(report, meta, body, today, where)
         if name.startswith("handoff/"):
             check_on = _date(meta.get("check_on"))
-            absent = [key for key in ("measure", "check_on") if _value(meta.get(key)) in ("", "brak danych")]
+            absent = [key for key in ("measure", "check_on") if _value(meta.get(key)) in EMPTY]
             if absent and _value(meta.get("decision")):
-                report.warning("herold.outcome-unmeasurable", f"Nie da się potem ocenić skutku, brakuje: {', '.join(absent)}.",
-                               where)
+                report.warning("herold.outcome-unmeasurable",
+                               report.say("unmeasurable", fields=", ".join(absent)), where)
             outcome = _value(meta.get("outcome"))
-            if outcome and outcome.split()[0].strip(",:;.") not in OUTCOMES:
-                report.warning("herold.outcome-verdict", f"outcome ma zaczynać się od: {', '.join(OUTCOMES)}.", where)
+            if outcome and canonical("outcome", outcome.split()[0].strip(",:;.")) is None:
+                report.warning("herold.outcome-verdict",
+                               report.say("verdict", allowed=", ".join(report.words("outcome"))), where)
             if _value(meta.get("check_on")) and check_on is None:
-                report.error("herold.value", "check_on nie jest datą RRRR-MM-DD.", where)
+                report.error("herold.value", report.say("not-a-date", name="check_on"), where)
             elif check_on and check_on < today and not outcome:
-                report.warning("herold.outcome-due", f"Skutek miał być sprawdzony {check_on}, a outcome jest pusty.",
-                               where)
+                report.warning("herold.outcome-due", report.say("outcome-due", date=check_on), where)
 
     if not report.rows:
         absent = [f"{kind}.md" for kind in SINGLE if f"{kind}.md" not in files]
-        message = "Nic do zgłoszenia." + (f" Jeszcze nie ma: {', '.join(absent)}." if absent else "")
+        message = report.say("nothing") + (report.say("not-yet", files=", ".join(absent)) if absent else "")
         return [("herold", "ok", message, "product/")]
     return report.rows
 
@@ -447,25 +664,24 @@ def run_checks(root: Path, today: date) -> list[tuple[str, str, str, str]]:
 def _check_test(report: Report, meta: dict[str, str], body: str, today: date, where: str) -> None:
     status, result = _value(meta.get("status")), _value(meta.get("result"))
     frozen, stored = _value(meta.get("frozen")), _value(meta.get("fingerprint"))
-    report.allowed("status", status, TEST_STATUSES, where)
+    report.allowed("status", status, "test_status", where)
     if result:
-        report.allowed("result", result, RESULTS, where)
+        report.allowed("result", result, "result", where)
     if frozen and _date(frozen) is None:
-        report.error("herold.value", "frozen nie jest datą RRRR-MM-DD.", where)
+        report.error("herold.value", report.say("not-a-date", name="frozen"), where)
     part = FROZEN.search(body)
-    if status == "zakończony" and (not result or not frozen or not stored):
-        report.error("herold.test-result", "Zakończony test musi mieć result i być wcześniej zamrożony.", where)
+    stands = canonical("test_status", status)
+    if stands == "finished" and (not result or not frozen or not stored):
+        report.error("herold.test-result", report.say("unfinished-test"), where)
         if not stored:
             return
-    if stored or status == "zamrożony":
+    if stored or stands == "frozen":
         if not part or fingerprint(part.group(1)) != stored:
-            report.error("herold.threshold-changed",
-                         "Hipoteza, próg lub termin różnią się od zamrożonych. Zmiana to nowy test z polem previous.",
-                         where)
-    if status == "zamrożony" and part:
-        due = _date(_frozen_lines(part.group(1)).get("Termin"))
+            report.error("herold.threshold-changed", report.say("changed"), where)
+    if stands == "frozen" and part:
+        due = _date(_frozen_lines(part.group(1)).get("Deadline"))
         if due and due < today:
-            report.warning("herold.test-overdue", f"Termin testu minął {due}.", where)
+            report.warning("herold.test-overdue", report.say("test-overdue", date=due), where)
 
 
 def _cell(value: str) -> str:
@@ -490,7 +706,7 @@ def _print_version() -> None:
 def cmd_check(root: Path, today: str | None) -> int:
     day = date.today() if today is None else _date(today)
     if day is None:
-        raise Usage("--today musi być datą RRRR-MM-DD.")
+        raise Usage("bad-today")
     rows = run_checks(root, day)
     _print_table(("check", "status", "message", "location"), rows)
     _print_version()
@@ -500,6 +716,7 @@ def cmd_check(root: Path, today: str | None) -> int:
 # ---------------------------------------------------------------- inventory
 
 def cmd_inventory(root: Path) -> int:
+    language = project_language(root)
     found: list[tuple[str, int, str]] = []
     skipped: list[tuple[str, str]] = []
     top = os.path.realpath(root)
@@ -508,7 +725,7 @@ def cmd_inventory(root: Path) -> int:
         return Path(os.path.relpath(path, top)).as_posix()
 
     def unreadable(problem: OSError) -> None:
-        skipped.append((name_of(problem.filename), "brak dostępu"))
+        skipped.append((name_of(problem.filename), say("skip-access", language)))
 
     def is_link(folder: str, name: str) -> bool:
         # Also true for Windows junctions, which os.walk would follow.
@@ -520,13 +737,13 @@ def cmd_inventory(root: Path) -> int:
         for name in sorted(folders, key=str.casefold):
             path = os.path.join(folder, name)
             if name.casefold() in SKIPPED or (folder == top and name.casefold() == "product"):
-                skipped.append((name_of(path), "pomijany z zasady"))
+                skipped.append((name_of(path), say("skip-rule", language)))
             elif name == "vendor" and any(os.path.isfile(os.path.join(path, f)) for f in ("autoload.php", "modules.txt")):
-                skipped.append((name_of(path), "cudze biblioteki"))
+                skipped.append((name_of(path), say("skip-vendor", language)))
             elif os.path.exists(os.path.join(path, ".git")):
-                skipped.append((name_of(path), "kopia robocza lub osobne repozytorium"))
+                skipped.append((name_of(path), say("skip-checkout", language)))
             elif is_link(folder, name):
-                skipped.append((name_of(path), "dowiązanie"))
+                skipped.append((name_of(path), say("skip-link", language)))
             else:
                 kept.append(name)
         folders[:] = kept
@@ -540,10 +757,11 @@ def cmd_inventory(root: Path) -> int:
         if times:
             found.append((name_of(folder), len(times), datetime.fromtimestamp(max(times)).date().isoformat()))
 
-    _print_table(("folder", "dokumenty", "najnowsza zmiana"), found)
+    head = (say("head-folder", language), say("head-documents", language), say("head-newest", language))
+    _print_table(head, found)
     if skipped:
         print()
-        _print_table(("pominięty folder", "powód"), skipped)
+        _print_table((say("head-skipped", language), say("head-reason", language)), skipped)
     _print_version()
     return 0
 
@@ -638,12 +856,17 @@ def _docx(paragraphs: list[tuple[str, str]]) -> bytes:
 
 
 def cmd_handoff(root: Path, name: str) -> int:
+    language = project_language(root)
     path = _existing(root, name)
     meta, body = parse_frontmatter(_read(path))
     if meta.get("format") != "1" or not meta.get("id", "").startswith("HND-"):
-        raise Refused("To nie jest plik przekazania (format: 1, id: HND-NNN).")
-    opening = [("", f"{label}: {_value(meta.get(key)) or 'brak danych'}") for key, label in
-               (("decision", "Decyzja"), ("measure", "Miernik"), ("check_on", "Data sprawdzenia"))]
+        raise Refused("not-a-handoff")
+    opening = []
+    for key, label in (("decision", "label-decision"), ("measure", "label-measure"), ("check_on", "label-check-date")):
+        value = _value(meta.get(key))
+        if value in EMPTY:
+            value = shown("missing", "no data", language)
+        opening.append(("", f"{say(label, language)}: {value}"))
     target = path.with_suffix(".docx")
     _create(target, _docx(opening + _paragraphs(body)))
     print(target)
@@ -651,7 +874,7 @@ def cmd_handoff(root: Path, name: str) -> int:
 
 
 # ---------------------------------------------------------------- progress
-# Read only. A link is stated only where a file records it; everything else is „nie wiadomo”.
+# Read only. A link is stated only where a file records it; everything else is unknown.
 
 def _text(path: Path) -> str | None:
     try:
@@ -692,11 +915,12 @@ def _manifest(root: Path, unread: list[str]) -> tuple[list[dict[str, str]] | Non
     return entries, whole and all(e.get("sha256") for e in entries)  # no hash: the entry may be cut off
 
 
-def _imported(root: Path, handoff: Path, entries: list[dict[str, str]] | None, whole: bool) -> tuple[str, list[str]]:
+def _imported(root: Path, handoff: Path, entries: list[dict[str, str]] | None, whole: bool,
+              language: str) -> tuple[str, list[str]]:
     """The cell and the source ids that are proven to be this handoff."""
     if entries is None:
         there = (root / "sources" / "manifest.yml").is_file()
-        return f"nie wiadomo ({'nie odczytano' if there else 'brak'} sources/manifest.yml)", []
+        return say("manifest-unread" if there else "manifest-missing", language), []
     docx = handoff.with_suffix(".docx")
     try:
         digest = hashlib.sha256(docx.read_bytes()).hexdigest()
@@ -704,16 +928,15 @@ def _imported(root: Path, handoff: Path, entries: list[dict[str, str]] | None, w
         digest = None
     found = [e["id"] for e in entries if digest and e.get("sha256") == digest]
     if found:
-        return f"tak: {', '.join(found)} (sources/manifest.yml)", found
+        return say("imported-yes", language, ids=", ".join(found)), found
     named = [e["id"] for e in entries if e.get("original_name") == docx.name]
     if named:
-        why = "inną treść" if digest else "a pliku .docx do porównania brak"
-        return f"nie wiadomo ({', '.join(named)} ma tę samą nazwę, {why})", []
+        return say("name-other-content" if digest else "name-no-docx", language, ids=", ".join(named)), []
     if digest is None:
-        return "nie wiadomo (brak pliku .docx do porównania)", []
+        return say("no-docx", language), []
     if not whole:
-        return "nie wiadomo (sources/manifest.yml odczytany tylko częściowo)", []
-    return "nie (brak w sources/manifest.yml)", []
+        return say("manifest-partly", language), []
+    return say("imported-no", language), []
 
 
 def _knowledge(root: Path, unread: list[str]) -> tuple[list[tuple[str, str, dict[str, str], str]], str]:
@@ -730,7 +953,8 @@ def _knowledge(root: Path, unread: list[str]) -> tuple[list[tuple[str, str, dict
         visible = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
         texts.append("\n".join(line for line in visible.split("\n") if "-NNN" not in line))  # not template rows
         meta, body = parse_frontmatter(text)
-        status = ARTIFACT_STATUSES.get(meta.get("status", ""), "status nieznany")
+        status = meta.get("status", "")
+        status = status if status in ARTIFACT_STATUSES else "unknown"
         header: list[str] = []
         for line in re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL).split("\n"):
             if not line.lstrip().startswith("|"):
@@ -775,7 +999,7 @@ def _described(rows: list[tuple[str, str, dict[str, str], str]], sources: list[s
         linked |= more
     found: dict[str, str] = {}
     for rid, status, _, _ in rows:
-        if rid in linked and found.get(rid) != ARTIFACT_STATUSES["approved"]:
+        if rid in linked and found.get(rid) != "approved":
             found[rid] = status
     order = lambda rid: (LINKABLE.index(rid.split("-")[0]), int(rid.split("-")[1]))
     return {rid: found[rid] for rid in sorted(found, key=order)}
@@ -801,7 +1025,7 @@ def _runs(root: Path, unread: list[str]) -> list[tuple[str, str, list[str], set[
             named = [(c, _proven(task, records.get(str(task.get("id")))))
                      for task in tasks if isinstance(task.get("criteria"), list)
                      for c in task["criteria"] if isinstance(c, str)]
-            status = state["status"] if state["status"] in RUN_STATUSES else "nieznany"
+            status = state["status"] if state["status"] in RUN_STATUSES else "unknown"
         except (ValueError, KeyError, TypeError):
             unread.append(path.relative_to(root).as_posix())
             continue
@@ -809,7 +1033,7 @@ def _runs(root: Path, unread: list[str]) -> list[tuple[str, str, list[str], set[
     return runs
 
 
-def _built(runs: list[tuple[str, str, list[str], set[str]]], linked: list[str]) -> str:
+def _built(runs: list[tuple[str, str, list[str], set[str]]], linked: list[str], language: str) -> str:
     done: dict[str, list[str]] = {}  # ID -> runs that finished it
     open_: dict[str, list[str]] = {}
     proven: set[str] = set()
@@ -820,31 +1044,35 @@ def _built(runs: list[tuple[str, str, list[str], set[str]]], linked: list[str]) 
             if status == "done":
                 done.setdefault(rid, []).append(name)
             else:
-                open_.setdefault(rid, []).append(f"{name}, stan {status}")
+                word = say("run-unknown", language) if status == "unknown" else status
+                open_.setdefault(rid, []).append(say("run-state", language, name=name, status=word))
 
-    def shown(found: dict[str, list[str]]) -> tuple[str, str]:
+    def named(found: dict[str, list[str]]) -> dict[str, str]:
         ids = [rid for rid in linked if rid in found]
-        return ", ".join(ids), ", ".join(sorted({run for rid in ids for run in found[rid]}))
+        return {"ids": ", ".join(ids), "names": ", ".join(sorted({run for rid in ids for run in found[rid]}))}
 
     parts = []
     if done:
-        ids, names = shown(done)
-        parts.append(f"tak: {ids} (przebieg {names}, na gałęzi; scalenie: nie wiadomo)")
+        parts.append(say("built-yes", language, **named(done)))
         if unproven := [rid for rid in linked if rid in done and rid not in proven]:
-            parts.append(f"bez dowodu w testach: {', '.join(unproven)}")
+            parts.append(say("built-unproven", language, ids=", ".join(unproven)))
     if rest := {rid: names for rid, names in open_.items() if rid not in done}:
-        ids, names = shown(rest)
-        parts.append(f"nieukończone: {ids} (przebieg {names})")
-    return "; ".join(parts) or "nie wiadomo (żaden zapis przebiegu nie wskazuje tego przekazania)"
+        parts.append(say("built-unfinished", language, **named(rest)))
+    return "; ".join(parts) or say("built-unknown", language)
+
+
+STATUS_WORDS = {"draft": "status-draft", "approved": "status-approved", "unknown": "status-unknown"}
 
 
 def cmd_progress(root: Path, today: str | None) -> int:
     day = date.today() if today is None else _date(today)
     if day is None:
-        raise Usage("--today musi być datą RRRR-MM-DD.")
+        raise Usage("bad-today")
+    language = project_language(root)
+    unknown, no_data = shown("missing", "unknown", language), shown("missing", "no data", language)
     handoffs = sorted((root / "product" / "handoff").glob("*.md"))
     if not handoffs:
-        print("Brak przekazań w product/handoff/.")
+        print(say("no-handoffs", language))
         _print_version()
         return 0
 
@@ -865,47 +1093,49 @@ def cmd_progress(root: Path, today: str | None) -> int:
         meta = parse_frontmatter(text or "")[0]
         hid = meta.get("id", "") if re.fullmatch(r"HND-\d{3}", meta.get("id", "")) else "?"
 
-        did = meta.get("decision", "") if re.fullmatch(r"DEC-\d{3}", meta.get("decision", "")) else "nie wiadomo"
-        if decided.get(did) in DECISIONS:
-            did = f"{did} ({decided[did]})"
+        did = meta.get("decision", "") if re.fullmatch(r"DEC-\d{3}", meta.get("decision", "")) else unknown
+        if what := canonical("decision", decided.get(did, "")):
+            did = f"{did} ({shown('decision', what, language)})"
 
-        imported, sources = _imported(root, path, entries, whole)
+        imported, sources = _imported(root, path, entries, whole, language)
         found = _described(knowledge, sources) if sources else {}
         if found:
-            described = ", ".join(f"{rid} ({status})" for rid, status in found.items())
+            described = ", ".join(f"{rid} ({say(STATUS_WORDS[status], language)})" for rid, status in found.items())
         elif not sources:
-            described = "nie wiadomo (brak potwierdzonego importu)"
+            described = say("no-import", language)
         elif knowledge_unread:
-            described = "nie wiadomo (nie wszystko w knowledge/ dało się odczytać)"
+            described = say("knowledge-unread", language)
         elif _cites(sources).search(words):
-            described = (f"nie wiadomo (knowledge/ wymienia {', '.join(sources)}, "
-                         "ale nie w wierszu problemu, celu ani wymagania)")
+            described = say("cited-elsewhere", language, ids=", ".join(sources))
         else:
-            described = f"nie (nic w knowledge/ nie cytuje {', '.join(sources)})"
+            described = say("described-no", language, ids=", ".join(sources))
 
         linked = ([hid] if hid != "?" else []) + list(found)
 
         due = _value(meta.get("check_on"))
-        if due in ("", "brak danych"):
-            due = "brak danych"
+        if due in EMPTY:
+            due = no_data
         elif (when := _date(due)) is None:
-            due = "nie wiadomo"
+            due = unknown
         elif when < day:
-            due += " (minął)"
+            due = say("past", language, date=due)
         outcome = _value(meta.get("outcome"))
-        if outcome == "brak danych":
+        if outcome in EMPTY:
             outcome = ""
         if outcome:  # the verdict only: the rest of the line names who gave it
-            word = outcome.split()[0].strip(",:;.")
-            outcome = word if word in OUTCOMES else "wpisany bez werdyktu"
+            word = canonical("outcome", outcome.split()[0].strip(",:;."))
+            outcome = shown("outcome", word, language) if word else say("no-verdict", language)
         if text is None:
-            due = outcome = "nie wiadomo"
+            due = outcome = unknown
 
-        rows.append((hid, where, did, imported, described, _built(runs, linked), due, outcome or "-"))
+        rows.append((hid, where, did, imported, described, _built(runs, linked, language), due, outcome or "-"))
 
-    _print_table(("HND", "plik", "decyzja", "zaimportowane", "opisane", "zbudowane", "check_on", "outcome"), rows)
+    head = ("HND", *(say(key, language) for key in
+                     ("head-file", "head-decision", "head-imported", "head-described", "head-built")),
+            "check_on", "outcome")
+    _print_table(head, rows)
     if unread:
-        print(f"\nNie odczytano: {', '.join(unread)}.")
+        print("\n" + say("not-read", language, files=", ".join(unread)))
     _print_version()
     return 0
 
@@ -921,6 +1151,7 @@ def _parser() -> argparse.ArgumentParser:
     new = commands.add_parser("new", parents=[common])
     new.add_argument("kind", choices=[*SINGLE, *NAMED])
     new.add_argument("--name")
+    new.add_argument("--language", choices=LANGUAGES, help="only for a project that has no language yet")
     for command in ("freeze", "handoff"):
         commands.add_parser(command, parents=[common]).add_argument("file")
     for command in ("check", "progress"):
@@ -937,11 +1168,13 @@ def main(argv: list[str]) -> int:
     except SystemExit as stop:
         return int(stop.code or 0)
     root = Path(args.root)
+    language = "en"  # until the project's own is known
     try:
         if not root.is_dir():
-            raise Usage(f"Nie ma folderu {root}.")
+            raise Usage("no-folder", root=root)
+        language = project_language(root)
         if args.command == "new":
-            return cmd_new(root, args.kind, args.name)
+            return cmd_new(root, args.kind, args.name, args.language)
         if args.command == "freeze":
             return cmd_freeze(root, args.file)
         if args.command == "handoff":
@@ -952,9 +1185,12 @@ def main(argv: list[str]) -> int:
             return cmd_progress(root, args.today)
         return cmd_inventory(root)
     except Usage as problem:
-        print(problem, file=sys.stderr)
+        print(problem.text(language), file=sys.stderr)
         return 2
-    except (Refused, OSError) as problem:
+    except Refused as problem:
+        print(problem.text(language), file=sys.stderr)
+        return 1
+    except OSError as problem:
         print(problem, file=sys.stderr)
         return 1
 

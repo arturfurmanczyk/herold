@@ -101,7 +101,7 @@ def test_handoff_reads_bom_and_crlf(tmp_path):
 
 
 def test_handoff_takes_path_relative_to_root_and_fills_empty_fields(tmp_path):
-    path = make(tmp_path, "---\nformat: 1\nid: HND-001\ndecision: \nmeasure: \ncheck_on: \n---\n# P\n")
+    path = make(tmp_path, "---\nformat: 1\nid: HND-001\ndecision: \nmeasure: \ncheck_on: \n---\n# Przekazanie\n")
     assert herold.main(["handoff", "product/handoff/a.md", "--root", str(tmp_path)]) == 0
     assert paragraphs(path.with_suffix(".docx"))[:2] == [
         (None, "Decyzja: brak danych"), (None, "Miernik: brak danych")]
@@ -123,3 +123,12 @@ def test_handoff_refuses_a_file_that_is_not_a_handoff(tmp_path, text):
 
 def test_handoff_missing_file_exits_2(tmp_path):
     assert herold.main(["handoff", "nie-ma.md", "--root", str(tmp_path)]) == 2
+
+
+def test_handoff_in_an_english_project_has_english_labels(tmp_path):
+    (tmp_path / "product").mkdir()
+    (tmp_path / "product" / "state.md").write_text("---\nformat: 1\nlanguage: en\n---\n", encoding="utf-8")
+    path = make(tmp_path, "---\nformat: 1\nid: HND-001\ndecision: DEC-001\nmeasure: brak danych\ncheck_on: \n---\n# H\n")
+    assert herold.main(["handoff", str(path), "--root", str(tmp_path)]) == 0
+    assert paragraphs(path.with_suffix(".docx"))[:3] == [
+        (None, "Decision: DEC-001"), (None, "Measure: no data"), (None, "Check date: no data")]
