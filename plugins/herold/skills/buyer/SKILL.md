@@ -35,11 +35,18 @@ If the only thing a buyer would get is a feature they could build in a few weeks
 
 ## 3. Similar acquisitions
 
-1. Search by what the bought product did, then by the kinds of buyers, then for each supplier the product is built on. Look back five
+1. Search by what the bought product did, then by the kinds of buyers. Then take each supplier the product is built on (payments,
+   messages, hosting and the like) and search, one search each, for what that supplier **itself has bought**; who owns the supplier
+   is a different question. A purchase of a product like this one, or built on that supplier, gets a row; otherwise write under
+   `## Czego nie sprawdzono` that you searched that supplier and what you did not find. Look back five
    years, not only at the newest deals. Never put the project's name into a search.
    Without web access use saved pages and say so.
-2. A row needs a page you opened: who bought whom, when, and what the buyer said it was for. "When" is the date of the deal, not of
-   the article: a page may tell of a purchase made earlier. When a helper read the page, open it yourself before you record a row. The transaction is a
+2. A row needs the page itself: who bought whom, when, and what the buyer said it was for. "When" is the date of the deal, not of
+   the article: a page may tell of a purchase made earlier. Open the page yourself when the session has a tool for that. When it has
+   none and only a helper can read pages, start one, name its model and ask for the sentences word for word (who, whom, the date of
+   the deal, why); such a row is a `deklaracja`, marked `przez pomocnika` in the table and listed under `## Czego nie sprawdzono`.
+   A search result's snippet, a summary without quotes and a page that did not open give no row, in `claims.md` or in `buyer.md`:
+   name the deal under `## Czego nie sprawdzono`. A transaction you read yourself is a
    `fakt` when the buyer, the seller or an official register states it, otherwise a `deklaracja`; the stated reason is always a `deklaracja`.
 3. The price only when a party disclosed it. Otherwise `brak danych`; never repeat a rumour as a price.
 4. Nothing found is a `wniosek` about your search. Two or three deals show what buyers said, not a trend.
