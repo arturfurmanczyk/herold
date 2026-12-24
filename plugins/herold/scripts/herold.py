@@ -34,7 +34,7 @@ CITED = re.compile(r"\b(?:CLM|TST|DEC|HND)-\d{3}\b")
 LEVELS = ("0", "1", "2", "3", "4")
 EMPTY = ("", *VALUES["missing"][0])  # nothing written, or "no data" in either language
 
-# What `progress` reads of the programs that work after a handoff (Zavisha, Giermek).
+# What `progress` reads of the programs that work after a handoff (Zavisha, Orshak, formerly Giermek).
 LINKABLE = ("PROB", "GOAL", "EP", "US", "AC", "REQ", "NFR")
 ARTIFACT_ID = re.compile(rf"(?:{'|'.join(LINKABLE)})-\d+")
 ANY_SOURCE = re.compile(r"(?<![\w-])(?:S|INT)-\d+")
@@ -1006,7 +1006,7 @@ def _described(rows: list[tuple[str, str, dict[str, str], str]], sources: list[s
 
 
 def _proven(task: dict, record: object) -> bool:
-    """Giermek's own rule for a done task that a test does prove."""
+    """Orshak's own rule for a done task that a test does prove."""
     if not isinstance(record, dict) or record.get("status") != "done":
         return False
     tests = record.get("criteria")
@@ -1015,9 +1015,11 @@ def _proven(task: dict, record: object) -> bool:
 
 
 def _runs(root: Path, unread: list[str]) -> list[tuple[str, str, list[str], set[str]]]:
-    """Giermek runs: folder name, state, the IDs its tasks name as criteria, and those a test proves."""
+    """Orshak runs, also under its former name Giermek: folder name, state, the IDs its tasks name as criteria,
+    and those a test proves."""
     runs = []
-    for path in sorted((root / ".giermek" / "runs").glob("*/state.json")):
+    found = [path for folder in (".orshak", ".giermek") for path in (root / folder / "runs").glob("*/state.json")]
+    for path in sorted(found, key=lambda path: path.parent.name):
         try:
             state = json.loads(_text(path) or "")
             tasks = [task for task in state["plan"] if isinstance(task, dict)]

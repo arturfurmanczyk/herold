@@ -103,7 +103,7 @@ current folder.
 | `new ... --language <en\|pl>` | the language for a project that has none yet; refused when the project has the other one |
 | `freeze <test file>` | freezes the threshold: writes `status`, `frozen`, `fingerprint` |
 | `handoff <handoff file>` | writes a `.docx` with the same content next to it |
-| `progress [--today <date>]` | read only; what happened to each handoff, one row each (below); exit 0 also without Zavisha or Giermek |
+| `progress [--today <date>]` | read only; what happened to each handoff, one row each (below); exit 0 also without Zavisha or Orshak |
 | `check [--today <date>]` | prints a table `check, status, message, location`; statuses `ok`, `warning`, `error`; the last line of `check`, `inventory` and `progress` is the version of Herold |
 
 `progress` prints `HND, file, decision, imported, described, built, check_on, outcome` (Polish: `HND, plik, decyzja, zaimportowane, opisane, zbudowane, check_on, outcome`) and reads, besides
@@ -113,7 +113,7 @@ current folder.
 |---|---|
 | `imported` | Zavisha's `sources/manifest.yml`: a source with the SHA-256 of the handoff `.docx`. The same file name with other content is `unknown`; `no` only when the whole manifest was read and names neither |
 | `described` | rows of tables in `knowledge/` that cite that source (`S-NNN`) and rows that name such a row in `Problem`, `Goal`, `Stories`, `Story` or `Applies to`; such a row does not inherit when it cites another source of its own, and a goal passes the link on only when its problems are linked. `no` only when no text in `knowledge/` names the source. The status is the file's (`draft`, `approved`; Polish `szkic`, `zatwierdzone`) |
-| `built` | `.giermek/runs/*/state.json` with one of those IDs, or the `HND-NNN`, among a task's `criteria`; `yes` only for a run with status `done`, which is committed on its own branch and not known to be merged; `no proof in tests` (`bez dowodu w testach`) names what no test proves. Never `no` |
+| `built` | Orshak's `.orshak/runs/*/state.json` (and `.giermek/runs`, from its former name Giermek) with one of those IDs, or the `HND-NNN`, among a task's `criteria`; `yes` only for a run with status `done`, which is committed on its own branch and not known to be merged; `no proof in tests` (`bez dowodu w testach`) names what no test proves. Never `no` |
 | `outcome` | the verdict word only, without the value and the name after it |
 
 `unknown` (`nie wiadomo`) means that no record proves it either way; it is not a `no` (`nie`). A source, plan or build made another way

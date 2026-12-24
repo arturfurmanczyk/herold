@@ -603,7 +603,7 @@ def test_check_and_inventory_end_with_the_released_version(tmp_path):
         assert done.stdout.splitlines()[-1] == f"Herold {version}"
 
 
-# A6 progress: what happened after the handoff. Zavisha and Giermek files as those programs write them.
+# A6 progress: what happened after the handoff. Zavisha and Orshak (formerly Giermek) files as those programs write them.
 
 DOCX = b"invented docx bytes"
 SHA = hashlib.sha256(DOCX).hexdigest()
@@ -651,9 +651,9 @@ def described(root, source="S-001"):
              [PROBLEMS, f'| PROB-001 | TAJNY OPIS | ROLE-001 | no data | | {source}#page-1 "cytat" |'])
 
 
-def run_record(root, run="20261201-101500", status="done", criteria=("REQ-001",), body=""):
-    touch(root, f".giermek/runs/{run}/state.json", json.dumps(
-        {"run": run, "branch": f"giermek/{run}", "status": status,
+def run_record(root, run="20261201-101500", status="done", criteria=("REQ-001",), body="", tool="giermek"):
+    touch(root, f".{tool}/runs/{run}/state.json", json.dumps(
+        {"run": run, "branch": f"{tool}/{run}", "status": status,
          "plan": [{"id": "T1", "title": "x", "criteria": list(criteria), "body": body, "check": ["x"]}],
          "tasks": {"T1": {"status": status, "red": "yes"}}}))
 
@@ -687,7 +687,7 @@ def test_progress_without_handoffs_says_so(tmp_path, capsys, make):
     assert rows == [] and "Brak przekazań" in out
 
 
-def test_progress_without_zavisha_or_giermek_is_unknown_not_an_error(tmp_path, capsys):
+def test_progress_without_zavisha_or_orshak_is_unknown_not_an_error(tmp_path, capsys):
     handed(tmp_path)
     row = only(tmp_path, capsys)
     assert row["HND"] == "HND-001"
@@ -835,6 +835,28 @@ def test_progress_broken_run_record_is_no_proof_and_no_crash(tmp_path, capsys, t
     handed(tmp_path)
     touch(tmp_path, ".giermek/runs/20261201-101500/state.json", text)
     assert only(tmp_path, capsys)["zbudowane"].startswith("nie wiadomo")
+
+
+def test_progress_reads_runs_of_orshak(tmp_path, capsys):
+    handed(tmp_path)
+    run_record(tmp_path, criteria=["HND-001"], tool="orshak")
+    assert only(tmp_path, capsys)["zbudowane"] == "tak: HND-001 (przebieg 20261201-101500, na gałęzi; scalenie: nie wiadomo)"
+
+
+def test_runs_of_both_folders_are_one_list_in_the_order_of_the_run_names(tmp_path):
+    for tool, run in [("orshak", "20261201-000000"), ("giermek", "20261202-000000"),
+                      ("orshak", "20261203-000000"), ("giermek", "20261130-000000")]:
+        run_record(tmp_path, run, tool=tool)
+    names = [name for name, *_ in herold._runs(tmp_path, [])]
+    assert names == ["20261130-000000", "20261201-000000", "20261202-000000", "20261203-000000"]
+
+
+def test_an_unreadable_run_is_reported_with_its_real_path(tmp_path):
+    touch(tmp_path, ".orshak/runs/20261201-000000/state.json", "{")
+    touch(tmp_path, ".giermek/runs/20261202-000000/state.json", "{")
+    unread: list[str] = []
+    assert herold._runs(tmp_path, unread) == []
+    assert unread == [".orshak/runs/20261201-000000/state.json", ".giermek/runs/20261202-000000/state.json"]
 
 
 @pytest.mark.parametrize("check_on,shown", [
