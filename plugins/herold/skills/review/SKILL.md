@@ -16,7 +16,7 @@ Do the steps in this order. A good analysis that nobody checked against reality 
 1. Run `inventory` before opening any document. No `product/state.md` means a **first run**; otherwise a **return
    visit** (create a missing `claims.md` with `new claims`).
 2. On a return visit read `product/` first (`state.md`, `claims.md`, `decisions.md`, `tests/`, `handoff/`, the rest),
-   then run `check`. Note `reviewed` from `state.md` **now**: step 5 needs the old date.
+   then run `check` and `progress`. Note `reviewed` from `state.md` **now**: step 5 needs the old date.
 3. Read folder by folder, every folder `inventory` lists, whatever its name. A strategy folder can be called anything.
    Also read the documents in the project root. On a return visit, start with folders changed since `reviewed`.
 4. For each folder note: read, partly read (which files and why) or not read (why: unreadable format, too large,
@@ -65,6 +65,12 @@ answer in the plan table of `state.md` (source `właściciel, <date>`) and as a 
   there may be unrecorded conversations: say so. Never edit a frozen part or score a test here (`/herold:test`).
   `check` says a threshold changed: the result cannot be trusted. Say so, set the hypothesis `Stan` to `do sprawdzenia`,
   leave its `Dowód`, and make `/herold:test` the next step.
+- **After the handoff:** read what `progress` printed, one row per `handoff/` file: imported by Zavisha, described,
+  built, `check_on`, outcome. Report only what its cells say. `nie wiadomo` is not `nie`: say that no record shows it,
+  and ask the owner when the next step depends on it. A document in `knowledge/` or a plan that only mentions the
+  matter is not a link. Built means committed on a branch by a run that finished: not merged, not released, not used by
+  anybody, and never a result; `bez dowodu w testach` means that no test proves it, so say that too. A mismatch worth a line: handed over but never imported; described but no record of a
+  build; built or not, `check_on` passed with no measurement.
 - **Deliveries:** a `handoff/` file with `check_on` passed and `outcome` empty, or a result the owner brings now. Did it work?
   1. Compare what was **measured** with `measure` as it was written before the delivery. Never swap the measure or move
      `check_on` to fit the result. "It went live", "looks good" or praise is not a measurement: leave `outcome` empty, say what
@@ -86,7 +92,7 @@ answer in the plan table of `state.md` (source `właściciel, <date>`) and as a 
 2. Set `reviewed` to today only if steps 1, 4 and 5 were done. A review cut short keeps the old date.
 3. Choose **one** next step, the smallest that brings evidence. In order: a changed threshold or other `check` error
    that makes a result untrustworthy; an overdue or unfinished test (contact the missing people); no evidence from
-   people (`/herold:test`); a delivery to measure, or a measured one that needs `/herold:decide`; an expired fact a decision rests on (`/herold:market`); no first
+   people (`/herold:test`); a delivery to measure, or a measured one that needs `/herold:decide`; a handoff that `progress` shows as `nie` imported while the project uses Zavisha (the owner gives it the `.docx`); an expired fact a decision rests on (`/herold:market`); no first
    group (`/herold:focus`). Prefer people over analysis and features.
 4. Write it to `next_step` and `Następny krok`, then run `check` again.
 
@@ -99,6 +105,7 @@ In the project's language, at most one page, in this shape:
 Plan a wykonanie: z zewnątrz używa <n>, płaci <n>. Minęły terminy: <...>
 ! <n> faktów straciło ważność (<which>: <date>)
 ! Wdrożenie „<name>”: <measure>, zmierzono <value>: <osiągnięty / nieosiągnięty>
+! Przekazanie „<name>”: <w Zavishy / nie trafiło do Zavishy / nie wiadomo>, opisane: <what>, zbudowane: <tak, na gałęzi / nie wiadomo>
 ! Test „<name>”: <done> z <planned>, termin minął <n> dni temu
 ! Od ostatniego przeglądu: <n> zmian w kodzie, <n> nowych dowodów od ludzi
 
@@ -107,7 +114,9 @@ Przeczytane: <folders>. Nieprzeczytane: <folders and why>.
 Następny krok: <one step>. <Offer to prepare the material?>
 ```
 
-Drop `!` lines that do not apply. On a first run say it is the first one, add the goal, and skip the comparison. Show
+Drop `!` lines that do not apply. One `Przekazanie` line per handoff without an outcome, in plain words and not as the
+table. When every handoff shows `nie wiadomo` because the project has neither Zavisha nor run records, say it in one
+sentence without a `!`. On a first run say it is the first one, add the goal, and skip the comparison. Show
 the remaining `check` warnings and errors in plain words. Never fix an error by inventing a source, date or level.
 You may prepare a message or a script for the next step; the owner sends it. When people already pay, or the owner speaks of
 selling the company, you may mention `/herold:buyer` in one line; it is never the next step before the first customers.

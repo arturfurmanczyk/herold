@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -593,3 +595,353 @@ def test_check_and_inventory_end_with_the_released_version(tmp_path):
         done = subprocess.run([sys.executable, str(plugin / "scripts" / "herold.py"), command, "--root", str(tmp_path)],
                               capture_output=True, encoding="utf-8")
         assert done.stdout.splitlines()[-1] == f"Herold {version}"
+
+
+# A6 progress: what happened after the handoff. Zavisha and Giermek files as those programs write them.
+
+DOCX = b"invented docx bytes"
+SHA = hashlib.sha256(DOCX).hexdigest()
+NAME = "2026-11-23-kalendarz"
+
+
+def handed(root, name=NAME, docx=DOCX, **kw):
+    write(root, f"handoff/{name}.md", handoff(**{"check_on": "2027-02-01", **kw}))
+    if docx is not None:
+        (root / "product" / "handoff" / f"{name}.docx").write_bytes(docx)
+    if not (root / "product" / "decisions.md").exists():
+        write(root, "decisions.md", decisions(decision()))
+
+
+def manifest(root, *entries):
+    """(id, original name, sha256) in the block style yaml.safe_dump writes."""
+    text = "sources:\n" + "".join(
+        f"- id: {sid}\n  original_name: {original}\n  sha256: {sha}\n  kind: docx\n  date: '2026-11-25'\n"
+        f"  privacy_level: rules\n  files:\n  - {sid}/{sid}.md\n" for sid, original, sha in entries)
+    touch(root, "sources/manifest.yml", text)
+
+
+def imported(root, sid="S-001"):
+    manifest(root, (sid, f"{NAME}.docx", SHA))
+
+
+def artifact(root, name, *tables, status="draft"):
+    """One knowledge file; every table is a list of rows, the first row is the header."""
+    text = f"---\nstatus: {status}\n---\n\n# Plik\n"
+    for header, *rows in tables:
+        text += "\n" + header + "\n" + "|---" * (header.count("|") - 1) + "|\n" + "".join(r + "\n" for r in rows)
+    touch(root, f"knowledge/{name}", text)
+
+
+PROBLEMS = "| ID | Problem | Who | Cost | Stated as | Evidence |"
+GOALS = "| ID | Problem | Change | Current | Target | By when | Measure | Source |"
+REQS = "| ID | Requirement | Priority | Stories | Goal | Verification | Source |"
+STORIES = "| ID | As a | I want | So that | Goal | Epic | Priority | Source |"
+CRITERIA = "| ID | Story | Path | Given | When | Then | Source |"
+
+
+def described(root, source="S-001"):
+    imported(root)
+    artifact(root, "analysis/problems/kalendarz.md",
+             [PROBLEMS, f'| PROB-001 | TAJNY OPIS | ROLE-001 | no data | | {source}#page-1 "cytat" |'])
+
+
+def run_record(root, run="20261201-101500", status="done", criteria=("REQ-001",), body=""):
+    touch(root, f".giermek/runs/{run}/state.json", json.dumps(
+        {"run": run, "branch": f"giermek/{run}", "status": status,
+         "plan": [{"id": "T1", "title": "x", "criteria": list(criteria), "body": body, "check": ["x"]}],
+         "tasks": {"T1": {"status": status, "red": "yes"}}}))
+
+
+HEADER = ["HND", "plik", "decyzja", "zaimportowane", "opisane", "zbudowane", "check_on", "outcome"]
+
+
+def progress(root, capsys, today=TODAY):
+    capsys.readouterr()
+    assert herold.main(["progress", "--root", str(root), "--today", today]) == 0
+    out = capsys.readouterr().out
+    lines = [herold.split_row(line) for line in out.splitlines() if line.startswith("|")]
+    if not lines:
+        return out, []
+    assert lines[0] == HEADER
+    return out, [dict(zip(HEADER, cells)) for cells in lines[2:]]
+
+
+def only(root, capsys):
+    _, rows = progress(root, capsys)
+    assert len(rows) == 1
+    return rows[0]
+
+
+@pytest.mark.parametrize("make", [False, True])
+def test_progress_without_handoffs_says_so(tmp_path, capsys, make):
+    if make:
+        write(tmp_path, "claims.md", claims(claim()))
+    out, rows = progress(tmp_path, capsys)
+    assert rows == [] and "Brak przekazań" in out
+
+
+def test_progress_without_zavisha_or_giermek_is_unknown_not_an_error(tmp_path, capsys):
+    handed(tmp_path)
+    row = only(tmp_path, capsys)
+    assert row["HND"] == "HND-001"
+    assert row["plik"] == f"product/handoff/{NAME}.md"
+    assert row["decyzja"] == "DEC-001 (robimy)"
+    for column in ("zaimportowane", "opisane", "zbudowane"):
+        assert row[column].startswith("nie wiadomo")
+    assert row["check_on"] == "2027-02-01" and row["outcome"] == "-"
+
+
+@pytest.mark.parametrize("original,sha", [(f"{NAME}.docx", SHA), ("[OSOBA_1].docx", SHA)])
+def test_progress_imported_is_proven_by_content(tmp_path, capsys, original, sha):
+    handed(tmp_path)
+    manifest(tmp_path, ("S-001", "inne.pdf", "0" * 64), ("S-002", original, sha))
+    assert only(tmp_path, capsys)["zaimportowane"] == "tak: S-002 (sources/manifest.yml)"
+
+
+def test_progress_reads_a_manifest_with_quotes_flow_lists_and_crlf(tmp_path, capsys):
+    handed(tmp_path)
+    touch(tmp_path, "sources/manifest.yml",
+          f"sources:\r\n  - id: S-003\r\n    original_name: '{NAME}.docx'\r\n    sha256: '{SHA}'\r\n"
+          "    files: [S-003/S-003.md]\r\n")
+    assert only(tmp_path, capsys)["zaimportowane"].startswith("tak: S-003")
+
+
+def test_progress_same_name_other_content_is_not_proof(tmp_path, capsys):
+    handed(tmp_path)
+    manifest(tmp_path, ("S-001", f"{NAME}.docx", "0" * 64))
+    cell = only(tmp_path, capsys)["zaimportowane"]
+    assert cell.startswith("nie wiadomo") and "S-001" in cell
+
+
+def test_progress_without_the_docx_the_content_cannot_be_compared(tmp_path, capsys):
+    handed(tmp_path, docx=None)
+    manifest(tmp_path, ("S-001", f"{NAME}.docx", SHA))
+    assert only(tmp_path, capsys)["zaimportowane"].startswith("nie wiadomo")
+
+
+@pytest.mark.parametrize("text", ["sources: []\n", "sources:\n- id: S-001\n  original_name: a.pdf\n  sha256: 00\n"])
+def test_progress_not_in_the_manifest_means_not_imported(tmp_path, capsys, text):
+    handed(tmp_path)
+    touch(tmp_path, "sources/manifest.yml", text)
+    assert only(tmp_path, capsys)["zaimportowane"] == "nie (brak w sources/manifest.yml)"
+
+
+@pytest.mark.parametrize("data", [b"\xff\xfe\x00zle", b"{ to nie jest manifest", b""])
+def test_progress_malformed_manifest_is_unknown(tmp_path, capsys, data):
+    handed(tmp_path)
+    (tmp_path / "sources").mkdir()
+    (tmp_path / "sources" / "manifest.yml").write_bytes(data)
+    assert only(tmp_path, capsys)["zaimportowane"].startswith("nie wiadomo")
+
+
+def test_progress_described_lists_ids_with_file_status_and_no_text(tmp_path, capsys):
+    handed(tmp_path)
+    described(tmp_path)
+    artifact(tmp_path, "product.md",
+             [GOALS, "| GOAL-001 | PROB-001 | TAJNY CEL | 1 | 2 | 2026-12-31 | m | ASSUMPTION |",
+              "| GOAL-002 | PROB-009 | inny | 1 | 2 | 2026-12-31 | m | ASSUMPTION |"], status="approved")
+    artifact(tmp_path, "analysis/requirements.md",
+             [REQS, "| REQ-001 | TAJNE | must | US-001 | GOAL-001 | test | ASSUMPTION |",
+              "| REQ-002 | inne | must | | GOAL-002 | test | ASSUMPTION |"])
+    out, rows = progress(tmp_path, capsys)
+    assert rows[0]["opisane"] == "PROB-001 (szkic), GOAL-001 (zatwierdzone), REQ-001 (szkic)"
+    assert "TAJN" not in out
+
+
+def test_progress_follows_stories_and_acceptance_criteria(tmp_path, capsys):
+    handed(tmp_path)
+    described(tmp_path)
+    artifact(tmp_path, "analysis/user-stories/a.md",
+             [STORIES, "| US-001 | a | b | c | GOAL-001 | | must | S-001#page-1 |"],
+             [CRITERIA, "| AC-001 | US-001 | main | a | b | c | ASSUMPTION |"])
+    run_record(tmp_path, criteria=["AC-001"])
+    row = only(tmp_path, capsys)
+    assert "AC-001 (szkic)" in row["opisane"]
+    assert row["zbudowane"].startswith("tak: AC-001")
+
+
+@pytest.mark.parametrize("source", ["US-001", "INS-001", "INT-001", "S-0010", "S-002"])
+def test_progress_a_lookalike_id_is_not_a_citation(tmp_path, capsys, source):
+    handed(tmp_path)
+    described(tmp_path, source=source)
+    assert only(tmp_path, capsys)["opisane"].startswith("nie (")
+
+
+def test_progress_template_comments_and_rows_do_not_count(tmp_path, capsys):
+    handed(tmp_path)
+    imported(tmp_path)
+    artifact(tmp_path, "analysis/problems/a.md",
+             [PROBLEMS, "| PROB-NNN | a | b | c | | S-001#page-1 |",
+              "<!--\n| PROB-007 | a | b | c | | S-001#page-1 |\n-->"])
+    assert only(tmp_path, capsys)["opisane"].startswith("nie (")
+
+
+def test_progress_unreadable_knowledge_file_makes_nothing_unknown(tmp_path, capsys):
+    handed(tmp_path)
+    imported(tmp_path)
+    touch(tmp_path, "knowledge/product.md")
+    (tmp_path / "knowledge" / "product.md").write_bytes("żółć".encode("cp1250"))
+    out, rows = progress(tmp_path, capsys)
+    assert rows[0]["opisane"].startswith("nie wiadomo")
+    assert "knowledge/product.md" in out
+
+
+@pytest.mark.parametrize("folder", ["private", "raw", "secrets"])
+def test_progress_never_reads_forbidden_folders(tmp_path, capsys, folder):
+    handed(tmp_path)
+    imported(tmp_path)
+    artifact(tmp_path, f"{folder}/a.md", [PROBLEMS, "| PROB-001 | a | b | c | | S-001#page-1 |"])
+    assert only(tmp_path, capsys)["opisane"].startswith("nie (")
+
+
+def built(root, capsys, **kw):
+    handed(root)
+    described(root)
+    artifact(root, "analysis/requirements.md", [REQS, "| REQ-001 | a | must | | PROB-001 | test | S-001 |"])
+    run_record(root, **kw)
+    return only(root, capsys)["zbudowane"]
+
+
+def test_progress_built_names_the_requirement_the_run_and_the_unknown_merge(tmp_path, capsys):
+    assert built(tmp_path, capsys) == "tak: REQ-001 (przebieg 20261201-101500, na gałęzi; scalenie: nie wiadomo)"
+
+
+def test_progress_a_run_may_name_the_handoff_itself(tmp_path, capsys):
+    handed(tmp_path)
+    run_record(tmp_path, criteria=["HND-001"])
+    assert only(tmp_path, capsys)["zbudowane"].startswith("tak: HND-001")
+
+
+@pytest.mark.parametrize("status", ["failed", "paused", "waiting", "running"])
+def test_progress_an_unfinished_run_is_not_built(tmp_path, capsys, status):
+    cell = built(tmp_path, capsys, status=status)
+    assert cell.startswith("nieukończone") and status in cell
+
+
+def test_progress_a_mention_in_the_plan_text_is_not_a_link(tmp_path, capsys):
+    assert built(tmp_path, capsys, criteria=["G1"], body="REQ-001, HND-001").startswith("nie wiadomo")
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"status": "done", "plan": 5}',
+                                  '{"status": "done", "plan": [1, {"criteria": "REQ-001"}]}'])
+def test_progress_broken_run_record_is_no_proof_and_no_crash(tmp_path, capsys, text):
+    handed(tmp_path)
+    touch(tmp_path, ".giermek/runs/20261201-101500/state.json", text)
+    assert only(tmp_path, capsys)["zbudowane"].startswith("nie wiadomo")
+
+
+@pytest.mark.parametrize("check_on,shown", [
+    ("2026-12-22", "2026-12-22 (minął)"), (TODAY, TODAY), ("", "brak danych"), ("jan@firma.example", "nie wiadomo")])
+def test_progress_check_on(tmp_path, capsys, check_on, shown):
+    handed(tmp_path, check_on=check_on)
+    assert only(tmp_path, capsys)["check_on"] == shown
+
+
+@pytest.mark.parametrize("outcome,shown", [
+    ("nieosiągnięty: 4 firmy, 2026-12-21, Jan Testowy", "nieosiągnięty"),
+    ("osiągnięty, 5, 2026-12-21, jan@firma.example", "osiągnięty"),
+    ("Jan mówi, że dobrze", "wpisany bez werdyktu"), ("", "-")])
+def test_progress_outcome_shows_the_verdict_only(tmp_path, capsys, outcome, shown):
+    handed(tmp_path, outcome=outcome)
+    out, rows = progress(tmp_path, capsys)
+    assert rows[0]["outcome"] == shown and "Jan" not in out and "@" not in out
+
+
+def test_progress_broken_handoff_gets_a_row_and_the_others_still_show(tmp_path, capsys):
+    handed(tmp_path)
+    write(tmp_path, "handoff/a.md", "bez nagłówka")
+    (tmp_path / "product" / "handoff" / "b.md").write_bytes("żółć".encode("cp1250"))
+    _, rows = progress(tmp_path, capsys)
+    assert [r["HND"] for r in rows] == ["HND-001", "?", "?"]
+
+
+def test_progress_ends_with_the_version_and_writes_nothing(tmp_path, capsys):
+    handed(tmp_path)
+    described(tmp_path)
+    run_record(tmp_path)
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    out, _ = progress(tmp_path, capsys)
+    assert out.splitlines()[-1].startswith("Herold ")
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_progress_bad_today_exits_2(tmp_path):
+    assert herold.main(["progress", "--root", str(tmp_path), "--today", "jutro"]) == 2
+
+
+@pytest.mark.parametrize("name,text", [
+    ("domain.md", "| ID | Rule | Source |\n|---|---|---|\n| RULE-002 | a | S-001#page-1 |\n"),
+    ("analysis/research/a.md", "| ID | Theme | Evidence |\n|---|---|---|\n| THM-001 | a | S-001#page-1 |\n"),
+    ("product.md", "---\nsources: [S-001]\n---\n"),
+])
+def test_progress_a_citation_elsewhere_is_not_a_no(tmp_path, capsys, name, text):
+    handed(tmp_path)
+    imported(tmp_path)
+    touch(tmp_path, f"knowledge/{name}", text)
+    assert only(tmp_path, capsys)["opisane"].startswith("nie wiadomo (knowledge/ wymienia S-001")
+
+
+def test_progress_a_goal_that_only_quotes_a_number_does_not_pass_the_link_on(tmp_path, capsys):
+    handed(tmp_path)
+    imported(tmp_path)
+    artifact(tmp_path, "product.md",
+             [GOALS, "| GOAL-001 | PROB-009 | a | 38% (S-001#page-2) | 25% | 2026-12-31 | m | ASSUMPTION |"])
+    artifact(tmp_path, "analysis/requirements.md", [REQS, "| REQ-009 | a | must | | GOAL-001 | test | ASSUMPTION |"])
+    run_record(tmp_path, criteria=["REQ-009"])
+    row = only(tmp_path, capsys)
+    assert row["opisane"] == "GOAL-001 (szkic)"
+    assert row["zbudowane"].startswith("nie wiadomo")
+
+
+def test_progress_a_row_with_its_own_other_source_does_not_inherit(tmp_path, capsys):
+    handed(tmp_path)
+    described(tmp_path)
+    artifact(tmp_path, "analysis/requirements.md",
+             [REQS, "| REQ-001 | a | must | | PROB-001 | test | S-002#page-1 |",
+              "| REQ-002 | b | must | | PROB-001 | test | INT-001@00:01:02 |"])
+    assert only(tmp_path, capsys)["opisane"] == "PROB-001 (szkic)"
+
+
+def test_progress_without_the_docx_an_entry_without_a_hash_matches_nothing(tmp_path, capsys):
+    handed(tmp_path, docx=None)
+    touch(tmp_path, "sources/manifest.yml", "sources:\n- id: S-007\n  original_name: unrelated.pdf\n")
+    assert only(tmp_path, capsys)["zaimportowane"].startswith("nie wiadomo")
+
+
+@pytest.mark.parametrize("second", [
+    f"- {{id: S-002, original_name: {NAME}.docx, sha256: {SHA}}}\n",
+    "- id: S-002\n  original_name: cut.docx\n",
+    f"- original_name: {NAME}.docx\n  id: S-002\n  sha256: {SHA}\n",
+])
+def test_progress_a_partly_understood_manifest_never_says_no(tmp_path, capsys, second):
+    handed(tmp_path)
+    touch(tmp_path, "sources/manifest.yml",
+          "sources:\n- id: S-001\n  original_name: a.pdf\n  sha256: " + "0" * 64 + "\n" + second)
+    assert only(tmp_path, capsys)["zaimportowane"] == "nie wiadomo (sources/manifest.yml odczytany tylko częściowo)"
+
+
+@pytest.mark.parametrize("task,record", [
+    ({}, {"criteria": {"REQ-001": []}}), ({"no_test": "a"}, {}), ({"check": []}, {}),
+    ({}, {"red": "no"}), ({}, {"red": "not asked"}),
+])
+def test_progress_says_when_no_test_proves_the_build(tmp_path, capsys, task, record):
+    handed(tmp_path)
+    described(tmp_path)
+    touch(tmp_path, ".giermek/runs/20261201-101500/state.json", json.dumps({
+        "status": "done", "plan": [{"id": "T1", "criteria": ["HND-001"] if not task and "criteria" not in record
+                                    else ["REQ-001", "HND-001"], "check": ["x"], **task}],
+        "tasks": {"T1": {"status": "done", **record}}}))
+    assert "bez dowodu w testach" in only(tmp_path, capsys)["zbudowane"]
+
+
+def test_progress_a_tested_build_has_no_such_note(tmp_path, capsys):
+    handed(tmp_path)
+    touch(tmp_path, ".giermek/runs/20261201-101500/state.json", json.dumps({
+        "status": "done", "plan": [{"id": "T1", "criteria": ["HND-001"], "check": ["x"]}],
+        "tasks": {"T1": {"status": "done", "red": "yes", "criteria": {"HND-001": ["tests/a.py"]}}}}))
+    assert "bez dowodu" not in only(tmp_path, capsys)["zbudowane"]
+
+
+def test_progress_outcome_brak_danych_is_no_outcome(tmp_path, capsys):
+    handed(tmp_path, outcome="brak danych")
+    assert only(tmp_path, capsys)["outcome"] == "-"

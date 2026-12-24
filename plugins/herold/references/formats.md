@@ -66,6 +66,20 @@ current folder.
 | `new <test\|handoff> --name <slug>` | the same, with the date in the name and the next free ID |
 | `freeze <test file>` | freezes the threshold: writes `status`, `frozen`, `fingerprint` |
 | `handoff <handoff file>` | writes a `.docx` with the same content next to it |
-| `check [--today <date>]` | prints a table `check, status, message, location`; statuses `ok`, `warning`, `error`; the last line of `check` and `inventory` is the version of Herold |
+| `progress [--today <date>]` | read only; what happened to each handoff, one row each (below); exit 0 also without Zavisha or Giermek |
+| `check [--today <date>]` | prints a table `check, status, message, location`; statuses `ok`, `warning`, `error`; the last line of `check`, `inventory` and `progress` is the version of Herold |
+
+`progress` prints `HND, plik, decyzja, zaimportowane, opisane, zbudowane, check_on, outcome` and reads, besides
+`product/`, only the records of the two programs that may work after a handoff:
+
+| Column | Proof |
+|---|---|
+| `zaimportowane` | Zavisha's `sources/manifest.yml`: a source with the SHA-256 of the handoff `.docx`. The same file name with other content is `nie wiadomo`; `nie` only when the whole manifest was read and names neither |
+| `opisane` | rows of tables in `knowledge/` that cite that source (`S-NNN`) and rows that name such a row in `Problem`, `Goal`, `Stories`, `Story` or `Applies to`; such a row does not inherit when it cites another source of its own, and a goal passes the link on only when its problems are linked. `nie` only when no text in `knowledge/` names the source. The status is the file's (`szkic`, `zatwierdzone`) |
+| `zbudowane` | `.giermek/runs/*/state.json` with one of those IDs, or the `HND-NNN`, among a task's `criteria`; `tak` only for a run with status `done`, which is committed on its own branch and not known to be merged; `bez dowodu w testach` names what no test proves. Never `nie` |
+| `outcome` | the verdict word only, without the value and the name after it |
+
+`nie wiadomo` means that no record proves it either way; it is not a `nie`. A source, plan or build made another way
+leaves no trace here.
 
 Exit code: 0 without errors (warnings allowed), 1 with an `error`, 2 for wrong usage.
