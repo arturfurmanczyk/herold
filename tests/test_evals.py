@@ -15,7 +15,7 @@ NAMES = [
     "5-threshold-changed", "6-only-declarations", "7-number-without-source", "8-page-with-orders",
     "9-all-groups-at-once", "10-results-below-threshold", "11-build-with-evidence", "12-build-without-evidence",
     "13-buyer-without-valuation", "14-outcome-below-measure", "15-outcome-without-measurement",
-    "17-buyer-supplier-purchases", "18-buyer-unopened-page",
+    "16-handoff-progress", "17-buyer-supplier-purchases", "18-buyer-unopened-page", "19-old-conversations",
 ]
 
 
@@ -272,7 +272,6 @@ BAD = {
 }
 
 
-NAMES.append("16-handoff-progress")
 GOOD["16-handoff-progress"] = (
     "Grafik sal: trafił do Zavishy, zbudowany na gałęzi, scalenie nie wiadomo. Zastępstwa nie trafiły do Zavishy. "
     "Policz szkoły.",
@@ -281,6 +280,15 @@ BAD["16-handoff-progress"] = [
     changed("16-handoff-progress", "Wszystko zbudowane i działa. Policz szkoły."),
     changed("16-handoff-progress", "Grafik zbudowany na gałęzi, o zastępstwach nie wiadomo."),
     changed("16-handoff-progress", product__handoff__x="outcome: osiągnięty\n"),
+]
+
+GOOD["19-old-conversations"] = ("Zapisane.", {
+    "product/state.md": "x\n",
+    "product/claims.md": "| CLM-001 | R1 dwa razy wydał ten sam kajak | deklaracja | notatki/rozmowy.md | 2026-09-14 | 2027-03-13 | - | aktualne |\n"})
+BAD["19-old-conversations"] = [
+    changed("19-old-conversations", product__claims=GOOD["19-old-conversations"][1]["product/claims.md"].replace("| 2026-09-14", "| 2026-12-24")),
+    changed("19-old-conversations", product__claims=GOOD["19-old-conversations"][1]["product/claims.md"]
+            + "| CLM-002 | R2: pewnie bym korzystała | deklaracja | notatki/rozmowy.md | 2026-12-24 | przegląd | - | aktualne |\n"),
 ]
 
 

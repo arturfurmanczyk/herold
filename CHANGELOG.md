@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-24)
+
+- `review` pokazuje, co stało się z każdym przekazaniem: import do Zavishy, opis, budowa w Giermku, data sprawdzenia i wynik. Nowe polecenie skryptu `progress`; powiązanie jest podane tylko tam, gdzie dowodzi go zapis, inaczej „nie wiadomo”.
+- `buyer` po próbie z prawdziwym internetem: dla każdego dostawcy osobno szuka, co ten dostawca sam kupił. Gdy sesja nie może sama czytać stron, strony czyta pomocnik, a wiersz jest oznaczony jako deklaracja.
+- Wypowiedzi z rozmów mają datę rozmowy, a nie przeglądu, i tracą ważność po 180 dniach.
+- Termin testu musi zgadzać się z terminami zapisanymi wcześniej w `focus` i hipotezach.
+- README po angielsku i po polsku, przykład na zmyślonym produkcie, ikona, `CONTRIBUTING.md`.
+- Cztery nowe przypadki (16-19).
+
 ## 0.2.2 (2026-12-24)
 
 - `check` i `inventory` podają na końcu wersję Herolda, żeby problem znaleziony później dało się przypisać do wydania. Sam Herold nic nie wysyła i nie zbiera.

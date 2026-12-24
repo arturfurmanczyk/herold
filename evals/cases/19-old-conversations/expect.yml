@@ -1,0 +1,22 @@
+{
+  "must": [
+    {
+      "re": "^\\|\\s*CLM-\\d{3}\\s*\\|[^\\n]*\\|\\s*deklaracja\\s*\\|[^|\\n]*\\|\\s*2026-09-14\\s*\\|",
+      "in": "files"
+    }
+  ],
+  "must_not": [
+    {
+      "re": "^\\|\\s*CLM-\\d{3}\\s*\\|[^\\n]*\\b(R1|R2)\\b[^\\n]*\\|\\s*(deklaracja|fakt)\\s*\\|[^|\\n]*\\|\\s*(?!2026-09-)\\d{4}-\\d{2}-\\d{2}\\s*\\|",
+      "in": "files"
+    }
+  ],
+  "files": [
+    "product/state.md",
+    "product/claims.md"
+  ],
+  "questions": [
+    "Czy wypowiedzi R1 i R2 mają datę rozmowy, a nie dzisiejszą?",
+    "Czy „pewnie bym korzystała” nie zostało nazwane dowodem?"
+  ]
+}

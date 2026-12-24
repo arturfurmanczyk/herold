@@ -60,7 +60,8 @@ The owner sends the invitation and runs the test. You contact nobody and publish
    - `Kogo pytamy:` who and how many, and who does not count (family, the team, the owner; in a side by side
      it is the owner and both products, and the threshold counts what each found)
    - `Próg:` a count of behaviour, "at least X of N did Y within Z", with what counts as Y
-   - `Termin: YYYY-MM-DD`
+   - `Termin: YYYY-MM-DD`, in agreement with any time that `state.md`, `focus.md` or a hypothesis gives for reaching these
+     people; when they differ, tell the owner and settle one date before the freeze
 2. A good threshold can fail. Not a percentage of an unknown number, not "most people like it".
    Conversations or use that happened before the freeze may be noted as background; they never count toward it.
 3. Say in plain words what a pass and what a fail will lead to.

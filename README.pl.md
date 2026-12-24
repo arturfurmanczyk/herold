@@ -140,7 +140,8 @@ poufne.
 
 Herold działa samodzielnie. Po decyzji „robimy” tworzy plik przekazania (`.md` i `.docx`) z problemem, celem i
 dowodami. [Zavisha](https://github.com/arturfurmanczyk/zavisha), framework do analizy biznesowej, może zaimportować go
-jako źródło. Na razie działa to tylko w tę stronę. Bez Zavishy plik `.md` wystarczy jako opis zadania.
+jako źródło. Potem `review` pokazuje przy każdym przekazaniu, czy Zavisha je zaimportowała i opisała, ale tylko wtedy,
+gdy dowodzi tego plik w projekcie. Sama Zavisha jeszcze nie czyta folderu `product/`. Bez Zavishy plik `.md` wystarczy jako opis zadania.
 
 ## Praca nad Heroldem
 

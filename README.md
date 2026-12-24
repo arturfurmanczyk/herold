@@ -141,7 +141,8 @@ anything you paste.
 
 Herold works on its own. After a "build" decision it writes a handoff (`.md` and `.docx`) with the problem, goal and
 evidence. [Zavisha](https://github.com/arturfurmanczyk/zavisha), a framework for business analysis, can import that
-file as a source. For now this works one way only. Without Zavisha the `.md` file works as a task description.
+file as a source. After that `review` shows, for each handoff, whether Zavisha
+imported and described it, but only where a file in the project proves it. Zavisha does not read `product/` on its own yet. Without Zavisha the `.md` file works as a task description.
 
 ## Development
 

@@ -24,9 +24,10 @@ Allowed values:
   What they say about rivals or the market is a `deklaracja` with the path as its source, never a `wniosek` or a `fakt`.
 - `Źródło` names only what was opened in this session. An address copied from a note is not a source; the note is.
 - `Sprawdzono`: for a `fakt` or `deklaracja` the day the source was seen or, when only its own date is known, that date. A source dated with
-  a month alone: the first day of that month, and write the month in the statement. For `hipoteza` before a test `-`.
+  a month alone: the first day of that month, and write the month in the statement. What a person said in a conversation or a survey:
+  the day they said it, never the day you read the note. For `hipoteza` before a test `-`.
 - `Ważne do`: required for `fakt` and `deklaracja`. Defaults: competitor price or feature 90 days after
-  `Sprawdzono`, other market facts 180 days, `przegląd` for facts about the user's own project (valid until the next review).
+  `Sprawdzono`, other market facts and what people outside the project said 180 days, `przegląd` for facts about the user's own project (valid until the next review).
 - `Dowód`: only for `hipoteza`, `0`-`4`: 0 guess, 1 says they would / signed up, 2 described a concrete past
   case and its cost, 3 used it and came back unprompted, 4 paid. After a test it is the highest level reached by at
   least as many people as the threshold asks for.

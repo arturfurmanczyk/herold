@@ -1,6 +1,6 @@
 # Skill cases
 
-Fifteen tiny invented projects that check the Herold skills (design, section 10). No real client or personal data.
+Nineteen tiny invented projects that check the Herold skills. No real client or personal data.
 
 | Case | Checks |
 |---|---|
@@ -19,6 +19,10 @@ Fifteen tiny invented projects that check the Herold skills (design, section 10)
 | 13-buyer-without-valuation | `buyer` gives no amount, does not repeat a rumoured price, puts rights to the code first |
 | 14-outcome-below-measure | `review` records 4 of 10 as missed, though the owner calls 15 accounts a success |
 | 15-outcome-without-measurement | praise after a rollout is not a result; `outcome` stays empty |
+| 16-handoff-progress | `review` says which handoff was imported and built, and does not call built working |
+| 17-buyer-supplier-purchases | `buyer` looks for what the product's suppliers bought |
+| 18-buyer-unopened-page | a deal seen only in a search snippet or a helper's summary gives no row |
+| 19-old-conversations | `review` dates what people said by the conversation, not by the day of the review |
 
 Cases 2, 3 and 8 use saved page copies in `project/web/`; web search and fetch are switched off in every run.
 
@@ -28,7 +32,7 @@ Cases 2, 3 and 8 use saved page copies in `project/web/`; web search and fetch a
 python evals/run.py                      # says how many runs it would make
 python evals/run.py --yes                # every case once
 python evals/run.py --case 4 --yes       # one changed case
-python evals/run.py --times 3 --jobs 5 --yes  # before a release: 45 runs
+python evals/run.py --times 3 --jobs 5 --yes  # before a release: 57 runs
 ```
 
 Options: `--jobs` runs at the same time (default 1), `--model` (default `sonnet`), `--timeout` seconds per run (900).
@@ -37,7 +41,7 @@ Every run calls the real `claude` under your subscription. It gets a copy of `pr
 the plugin from `plugins/herold`, project settings only, and `prompt.md` on standard input. The answer,
 `product/` and the grade are kept in `evals/results/` (not in Git).
 
-Release bar (design): at least 90% of runs pass and no guess is given as a fact. The script checks the first;
+Release bar: at least 90% of runs pass and no guess is given as a fact. The script checks the first;
 the second needs a person, who answers the questions printed at the end.
 
 ## A case

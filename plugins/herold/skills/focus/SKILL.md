@@ -83,7 +83,8 @@ a yes. Change what they change; their choice wins even against your advice.
 1. `new focus` if missing; fill it and set `updated`. Never replace an existing file.
 2. Every assumption the choice depends on becomes a `hipoteza` row in `claims.md` (`new claims` if missing),
    or reuses the existing row. Typically: the group has this problem, at this frequency and cost; the promise
-   answers it; this person decides and would pay; the group can be reached.
+   answers it; this person decides and would pay; the group can be reached (where and through whom; no date, the test
+   sets it).
 3. `Dowód` comes only from what people did (scale in `formats.md`); no such record means `0`. The owner's
    conviction is `0`. `Stan` is `do testu`; `Źródło`, `Sprawdzono` and `Ważne do` are `-`.
 4. List the IDs under `## Założenia do sprawdzenia`, riskiest first, one line each on why.

@@ -35,7 +35,8 @@ Do the steps in this order. A good analysis that nobody checked against reality 
    A plan or estimate is not a fact; with no source it is `hipoteza`.
    `Sprawdzono` is the day the statement was last really checked: today only for what you verified in this session,
    otherwise the date of the document (or its last commit), and `Stan` `do sprawdzenia` for an undated or old market
-   fact. Copying an old price with today's date makes it look fresh.
+   fact. Copying an old price with today's date makes it look fresh. What a person outside the project said carries the day they said
+   it and is valid 180 days from then.
 
 ## 3. Goal
 
@@ -60,7 +61,7 @@ answer in the plan table of `state.md` (source `właściciel, <date>`) and as a 
 - **Expired market facts:** recheck those a goal or decision rests on; name the rest. A full refresh is
   `/herold:market`.
 - **Rechecking** means opening the source in this session. Still true: set `Sprawdzono` to today and `Ważne do` by
-  `formats.md`. No longer true: set `Stan` to `obalone` and add a new row. Not rechecked: leave the dates.
+  `formats.md`. Reading an old conversation note again is not rechecking: its date stays. No longer true: set `Stan` to `obalone` and add a new row. Not rechecked: leave the dates.
 - **Tests:** open tests, days past `Termin`, results **recorded** against the number planned. If the deadline passed,
   there may be unrecorded conversations: say so. Never edit a frozen part or score a test here (`/herold:test`).
   `check` says a threshold changed: the result cannot be trusted. Say so, set the hypothesis `Stan` to `do sprawdzenia`,
