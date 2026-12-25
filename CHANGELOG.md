@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-24)
+
+- The tool Giermek is now called Orshak. `progress` reads its runs from `.orshak/runs` and still reads the older ones from `.giermek/runs`.
+
 ## 0.4.0 (2026-12-24)
 
 - Herold works in English and in Polish: templates, values, headings and script messages. A new project records its language in `product/state.md` (`language: en` or `pl`) and `new` takes `--language en|pl`.
